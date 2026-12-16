@@ -1,6 +1,6 @@
 # PixelKit development tracker
 
-Source: attached PixelKit PRD v1.0 (all 171 lines). Android-first; launch 15 tools, later expand to 56. Local processing, no account/database, no mandatory backend, no paid API, no placeholder tools. Do not run CI, deploy, activate live ads or publish.
+Source: [PixelKit PRD v1.0](docs/PixelKit_PRD.md) (all 171 lines). Android-first; launch 15 tools, later expand to 56. Local processing, no account/database, no mandatory backend, no paid API, no placeholder tools. Do not run CI, deploy, activate live ads or publish.
 
 States: Verified only with recorded evidence for the exact criterion; In progress, Pending, Blocked otherwise. Device acceptance is separate from desk and host tests. Record evidence, touched files and blockers before closing a task.
 
@@ -9,9 +9,9 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | ID | Work | Dependency | Acceptance | Status |
 |---|---|---|---|---|
 | PK-UX-01 | Premium Violet launch design | PixelKit PRD and P00 capability boundaries | Onboarding, Home, Tools, input, editor, processing, result, History, Settings; all 15 MVP tools and key recovery states | Design prototype ready for review; see [interactive HTML](docs/design/PixelKit-MVP-Prototype.html) and [handoff spec](docs/design/PixelKit-MVP-Design-Spec.md) |
-| PK-UX-02 | Approve direction and map to Flutter | PK-UX-01 | Confirm shared patterns, controls and 15 launch contracts before replacing the existing shell | Pending design review |
+| PK-UX-02 | Approve direction and map to Flutter | PK-UX-01 | Confirm shared patterns, controls and 15 launch contracts before replacing the existing shell | Approved by owner on December 16, 2026; all 15 launch contracts mapped in the design handoff |
 
-**Latest sequence:** design review, then implementation and verification, then Android APK/AAB packaging at the final stage. APK work is deferred, not claimed complete. No Android source changes in this design batch.
+**Latest sequence:** approved design → Flutter implementation and host verification → APK/AAB packaging at the final stage. APK work is deferred, not claimed complete.
 
 ## Phase gates
 | Phase | Scope | Dependencies | Exit gate | Status |
@@ -41,13 +41,13 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop PDF/video reference fixtures verified; Android and OCR pending |
 | PK-P00-07 | Commercial/license review | P00-01 | Record exact SDK, codec, tools, model, fixture and transitive notices; exclude unapproved assets | In progress |
 | PK-P00-08 | Device matrix and production identity | P00-01 | API 26 low-memory, API 33+, current API midrange, tablet/landscape and Android 16KB; owner-approved app ID | Pending; proposed com.pixelkit.studio is not confirmed |
-| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | In progress: shell and 2x-text widget checks pass; editor routes/device pending |
+| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | In progress: approved violet theme, Google-independent onboarding and four-tab shell; 5 Flutter host checks pass, including 320px at 2× scale and wide navigation rail. Editor routes and device acceptance pending. |
 | PK-P01-02 | Home, catalog and favorites | P01-01 | Search, recent, favorites and six categories; no unreleased or nonfunctional tool actions | Pending |
 | PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | In progress: theme and onboarding persist; locale, favorites and later settings pending |
 | PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits; cancellation/denial and distinct unavailable provider or expired URI recovery | Pending |
 | PK-P02-02 | Typed jobs and workers | P02-01 | Typed definitions/requests/results/errors; bounded concurrency, progress, cancellation and duplicate completion tests | Pending |
 | PK-P02-03 | Verified cache, output and sharing | P02-02 | Verify staged file; MediaStore pending on API 29+; SAF for API 26–28 and chosen documents; verify destination before success; safe cleanup and retry; share/reopen | Pending |
-| PK-P02-04 | Local history | P02-03 | Bounded versioned JSON using actual saved URI and display name; no successful save entry on cancellation or failure; startup cleanup and missing output UX; no source URI or OCR content by default | Pending |
+| PK-P02-04 | Local history | P02-03 | Bounded versioned JSON using actual saved URI and display name; no successful save entry on cancellation or failure; startup cleanup and missing output UX; no source URI or OCR content by default | In progress: 6 local JSON tests pass (actual metadata, idempotency, trim, clear, interruption, corruption/recovery); Android export integration and missing output UX pending |
 | PK-P03-01 | Photo editor and result UI | P02 | Controls, preview parity including EXIF, undo/reset and accessible save/share | Pending |
 | PK-P04-01 | Document intake and page integrity | P02 | Bounded input, corrupt/encrypted rejection and independent output validation | Pending |
 | PK-P05-01 | Native media/OCR bridge | P02 | Typed capability probe, background processing, typed failures and no sensitive logs | Pending |

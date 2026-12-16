@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'pixelkit_theme.dart';
 import 'session.dart';
 
 class PixelKitApp extends ConsumerStatefulWidget {
@@ -23,16 +24,7 @@ enum _Section {
 }
 
 class _PixelKitAppState extends ConsumerState<PixelKitApp> {
-  static const _violet = Color(0xff6545be);
   _Section _section = _Section.home;
-
-  ThemeData _buildTheme(Brightness brightness) => ThemeData(
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: _violet,
-      brightness: brightness,
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +32,8 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
     return MaterialApp(
       title: 'PixelKit',
       debugShowCheckedModeBanner: false,
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
+      theme: pixelKitTheme(Brightness.light),
+      darkTheme: pixelKitTheme(Brightness.dark),
       themeMode: session.appearance,
       home: session.introComplete
           ? _dashboard(session)
@@ -57,7 +49,15 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
       void select(int index) =>
           setState(() => _section = _Section.values[index]);
       return Scaffold(
-        appBar: AppBar(title: const Text('PixelKit')),
+        appBar: AppBar(
+          title: const Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 22),
+              SizedBox(width: 10),
+              Text('PixelKit'),
+            ],
+          ),
+        ),
         bottomNavigationBar: wide
             ? null
             : NavigationBar(
@@ -126,10 +126,19 @@ class _Welcome extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'No account needed. This development build does not collect files '
-            'or connect to an online service.',
+            'Edit photos, videos and documents on your device. '
+            'You choose what to open, save or share.',
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 20),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Chip(label: Text('Works offline')),
+              Chip(label: Text('No account needed')),
+            ],
+          ),
+          const SizedBox(height: 24),
           FilledButton(
             onPressed: onContinue,
             style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
@@ -165,12 +174,16 @@ class _Page extends StatelessWidget {
     child: _ReadingColumn(
       children: [
         Text(section.label, style: Theme.of(context).textTheme.headlineMedium),
+        if (section == _Section.home) ...[
+          const SizedBox(height: 8),
+          const Text('Private tools for your everyday files.'),
+        ],
         const SizedBox(height: 20),
         switch (section) {
           _Section.home => _Panel(
             icon: Icons.auto_awesome_outlined,
-            title: 'Your workspace',
-            description: 'Tools appear here once they are ready to use.',
+            title: 'Your offline workspace',
+            description: 'Your files stay on this device unless you choose to share or export them.',
             action: OutlinedButton(
               onPressed: onTools,
               style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
