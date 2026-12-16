@@ -44,10 +44,10 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | In progress: shell and 2x-text widget checks pass; editor routes/device pending |
 | PK-P01-02 | Home, catalog and favorites | P01-01 | Search, recent, favorites and six categories; no unreleased or nonfunctional tool actions | Pending |
 | PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | In progress: theme and onboarding persist; locale, favorites and later settings pending |
-| PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits, cancellation/denial, URI reads | Pending |
+| PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits; cancellation/denial and distinct unavailable provider or expired URI recovery | Pending |
 | PK-P02-02 | Typed jobs and workers | P02-01 | Typed definitions/requests/results/errors; bounded concurrency, progress, cancellation and duplicate completion tests | Pending |
-| PK-P02-03 | Atomic cache, output and sharing | P02-02 | Write temp then verify; MediaStore/SAF and share/reopen; originals preserved; recover after interruption | Pending |
-| PK-P02-04 | Local history | P02-03 | Bounded versioned JSON, clear history, startup cleanup and missing output UX; no stored source media/sensitive OCR | Pending |
+| PK-P02-03 | Verified cache, output and sharing | P02-02 | Verify staged file; MediaStore pending on API 29+; SAF for API 26–28 and chosen documents; verify destination before success; safe cleanup and retry; share/reopen | Pending |
+| PK-P02-04 | Local history | P02-03 | Bounded versioned JSON using actual saved URI and display name; no successful save entry on cancellation or failure; startup cleanup and missing output UX; no source URI or OCR content by default | Pending |
 | PK-P03-01 | Photo editor and result UI | P02 | Controls, preview parity including EXIF, undo/reset and accessible save/share | Pending |
 | PK-P04-01 | Document intake and page integrity | P02 | Bounded input, corrupt/encrypted rejection and independent output validation | Pending |
 | PK-P05-01 | Native media/OCR bridge | P02 | Typed capability probe, background processing, typed failures and no sensitive logs | Pending |
@@ -126,13 +126,13 @@ Each tool requires P02 and the matching batch, validated input/capabilities, pre
 | ID | Scenario | Depends on | Acceptance | Status |
 |---|---|---|---|---|
 | QA-01 | Fresh install in airplane mode | P02–P05 | Core app and available offline tools work | Pending |
-| QA-02 | Picker cancelled or permission denied | P02-01 | No crash; clear retry path | Pending |
+| QA-02 | Picker cancelled or permission denied | P02-01 | No crash; preserve prior editor state; distinguish inaccessible or cloud-only input and offer a local file | Pending |
 | QA-03 | Corrupt/unsupported file | P02 + tool | Actionable error; no invalid output | Pending |
 | QA-04 | Very large image/video/PDF | P02 + tool | Bounded memory or graceful rejection | Pending |
 | QA-05 | Low disk space | P02-03 | Safe failure; originals preserved | Pending |
-| QA-06 | Cancel job or kill process | P02-02/03 | No false success; partial files cleaned | Pending |
+| QA-06 | Cancel job or kill process | P02-02/03 | No false success; clean app temp and attempt cleanup of only the new destination; surface unverified cleanup | Pending |
 | QA-07 | Rotate device/background app | P01/02 | Stable editor state or documented recovery | Pending |
-| QA-08 | Export/share and reopen | P02-03 + tool | Valid file, correct MIME, correct content | Pending |
+| QA-08 | Export/share and reopen | P02-03 + tool | API 26/28 SAF and API 29+ MediaStore; valid read-back, actual URI/display name with duplicates, revoked grant, write failure after create, no duplicate history, share does not imply save | Pending |
 | QA-09 | Ads unavailable/consent denied | P06 | Core flow remains usable | Pending |
 | QA-10 | Rapid navigation and repeated exports | P06-02 | Frequency caps respected; no ad loops | Pending |
 | QA-11 | Reward callback absent/duplicated | P06-02 | No false or duplicate reward | Pending |

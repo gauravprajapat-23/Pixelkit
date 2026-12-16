@@ -49,9 +49,16 @@ The sample preview image, estimate, metrics and QR layout are illustrative. Sett
 
 ## Recovery, offline and monetization
 
-- Picker denied/cancelled: restore the user’s prior state; request no broad storage permissions.
+- Picker denied/cancelled: restore the user’s prior state; request no broad storage permissions. If the selected file cannot be read because the provider is offline or access expired, show “This file is unavailable” with “Choose a local file”; retain valid files and edits.
 - Corrupt/unsupported/oversize input: explain what is wrong and which formats or bounds are supported; do not silently change quality.
-- Low disk/cancel/interruption: keep originals, clean partial writes, retry from the editor. A cancelled Save/Share never produces a Saved confirmation.
+- Low disk/cancel/interruption: keep originals and clean temporary writes. If processing fails, return to the editor. If saving fails after processing, keep the verified preview and show “Try again” or “Choose another location” without rerunning the tool. A cancelled save or a share attempt never produces a Saved confirmation.
 - Missing OCR model: state availability plainly; optional later downloads show size/license and require an explicit choice. The chosen bundled model must work offline on fresh install.
 - No ads on welcome, permission prompts, editing, processing, immediately on Back or on the primary Save/Share path. Offline/no-fill never blocks a tool. Future SDK network behavior is separately disclosed.
 - With prototype approval, implement shared screens, then one real end-to-end flow (Image Compressor) before producing other editor variants. Build/install and test the real Android APK at the final stage. Verify all release tools, current policies, offline behavior, accessibility and packaging before publishing.
+
+## Android storage handoff (PK-P02; not implemented)
+
+- Stage and verify output in private cache first. For supported gallery exports on Android 10+ (API 29+), keep the MediaStore row pending until the copy closes and verifies. For API 26–28 and document destinations, use the Storage Access Framework (SAF). A selected provider can expose a newly created file before copying finishes, so do not promise atomic SAF visibility. [MediaStore](https://developer.android.com/training/data-storage/shared/media#toggle-pending-status) · [SAF](https://developer.android.com/training/data-storage/shared/documents-files#create-file).
+- On a failed or cancelled write, attempt to remove only the new output for this attempt, never the source or an existing file. Tell the user if cleanup could not be confirmed. On verified success, use the returned URI and provider-reported display name (which can differ from the requested filename). Write one saved history entry for that export. If future access is lost, explain that the file may still exist and allow browsing again.
+- Picker rows can include cloud files; grants are not automatically durable. Test unavailable or expired access separately from corrupt media and explicit cancellation. [Android Photo Picker](https://developer.android.com/training/data-storage/shared/photo-picker#persist-media-file-access).
+- Verify local and unavailable providers, API 26/28 SAF, API 29+ MediaStore, duplicate names, loss of grant and interruption after creation. These are acceptance cases, not passing device results. No added APK requirement or change to launch order.
