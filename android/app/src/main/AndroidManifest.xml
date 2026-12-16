@@ -3,7 +3,9 @@
         android:label="PixelKit Dev"
         android:name="${applicationName}"
         android:icon="@drawable/ic_pixelkit_dev"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/pixelkit_backup_rules"
+        android:dataExtractionRules="@xml/pixelkit_data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

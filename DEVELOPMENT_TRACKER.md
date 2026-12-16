@@ -266,3 +266,8 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 - Bash syntax and ready/partial/no-execution fixtures passed. Current cloud run returned the expected four missing file checks. No Gradle/Flutter tasks were invoked by the new preflight, no licenses accepted, and no Android artifact created.
 
 - The full Java 21 JDK is now checksum-verified and available locally. Configuration-only offline and online `help` still stop at Flutter Kotlin DSL `6.5.7`; the online log confirms the current build machine cannot reach the Plugin Portal over its configured route. No application configuration, compilation or APK/AAB. SDK license and pinned NDK are independent, still missing locally.
+
+## App-private backup/transfer exclusions (PK-P07-01)
+
+- Android manifest preserves `allowBackup=false` and now references legacy full-backup and Android 12+ cloud/device-transfer rules. The documented app-private root/files/preferences/database/per-app external and device-protected domains are excluded without adding permissions. Rules do not delete or transfer user-selected original or saved Files/Gallery exports; verify receiving-device migration and merged manifests before declaring actual behavior.
+- Four host manifest/rule contract checks passed, and SDK 36 `aapt2 compile` produced the two resource representations. No APK link, Gradle build, OEM transfer, or Play action.
