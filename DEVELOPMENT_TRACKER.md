@@ -271,3 +271,8 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 
 - Android manifest preserves `allowBackup=false` and now references legacy full-backup and Android 12+ cloud/device-transfer rules. The documented app-private root/files/preferences/database/per-app external and device-protected domains are excluded without adding permissions. Rules do not delete or transfer user-selected original or saved Files/Gallery exports; verify receiving-device migration and merged manifests before declaring actual behavior.
 - Four host manifest/rule contract checks passed, and SDK 36 `aapt2 compile` produced the two resource representations. No APK link, Gradle build, OEM transfer, or Play action.
+
+## Store listing and screenshot capture draft (PK-P07-01)
+
+- [Draft copy and six-shot capture plan](docs/PK-P07_STORE_LISTING_DRAFT.md) use the approved violet direction, separate each verified-tool gate from release claims, and define exact required asset sizes and accessibility/rights checks using Play documentation.
+- Verified the draft title/short/full lengths (29/61/638) and all six alt texts. The name is a candidate; screenshots and final artwork use evidence from an accepted build. No asset was presented as an installed app screenshot; no Console changes or publishing.
