@@ -1,0 +1,5 @@
+# Do not commit android/key.properties or a keystore. Release is disabled in P00.
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=
+keyAlias=
+keyPassword=

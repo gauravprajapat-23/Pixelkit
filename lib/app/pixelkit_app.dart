@@ -1,0 +1,317 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'session.dart';
+
+class PixelKitApp extends ConsumerStatefulWidget {
+  const PixelKitApp({super.key});
+
+  @override
+  ConsumerState<PixelKitApp> createState() => _PixelKitAppState();
+}
+
+enum _Section {
+  home('Home', Icons.home_outlined, Icons.home_rounded),
+  tools('Tools', Icons.grid_view_outlined, Icons.grid_view_rounded),
+  history('History', Icons.history_outlined, Icons.history_rounded),
+  settings('Settings', Icons.settings_outlined, Icons.settings_rounded);
+
+  const _Section(this.label, this.icon, this.selectedIcon);
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+class _PixelKitAppState extends ConsumerState<PixelKitApp> {
+  static const _violet = Color(0xff6545be);
+  _Section _section = _Section.home;
+
+  ThemeData _buildTheme(Brightness brightness) => ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: _violet,
+      brightness: brightness,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(appSessionProvider);
+    return MaterialApp(
+      title: 'PixelKit',
+      debugShowCheckedModeBanner: false,
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
+      themeMode: session.appearance,
+      home: session.introComplete
+          ? _dashboard(session)
+          : _Welcome(
+              onContinue: ref.read(appSessionProvider.notifier).completeIntro,
+            ),
+    );
+  }
+
+  Widget _dashboard(AppSession session) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 720;
+      void select(int index) =>
+          setState(() => _section = _Section.values[index]);
+      return Scaffold(
+        appBar: AppBar(title: const Text('PixelKit')),
+        bottomNavigationBar: wide
+            ? null
+            : NavigationBar(
+                selectedIndex: _section.index,
+                labelBehavior:
+                    NavigationDestinationLabelBehavior.onlyShowSelected,
+                onDestinationSelected: select,
+                destinations: [
+                  for (final section in _Section.values)
+                    NavigationDestination(
+                      icon: Icon(section.icon),
+                      selectedIcon: Icon(section.selectedIcon),
+                      label: section.label,
+                    ),
+                ],
+              ),
+        body: Row(
+          children: [
+            if (wide)
+              NavigationRail(
+                selectedIndex: _section.index,
+                onDestinationSelected: select,
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final section in _Section.values)
+                    NavigationRailDestination(
+                      icon: Icon(section.icon),
+                      selectedIcon: Icon(section.selectedIcon),
+                      label: Text(section.label),
+                    ),
+                ],
+              ),
+            Expanded(
+              child: _Page(
+                section: _section,
+                theme: session.appearance,
+                persistent: session.persistent,
+                onTools: () => select(_Section.tools.index),
+                onTheme: ref.read(appSessionProvider.notifier).setAppearance,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.onContinue});
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: _ReadingColumn(
+        children: [
+          const SizedBox(height: 48),
+          const _Badge(icon: Icons.auto_awesome_outlined),
+          const SizedBox(height: 24),
+          Text('PixelKit', style: Theme.of(context).textTheme.displaySmall),
+          const SizedBox(height: 12),
+          Text(
+            'A private workspace for your files',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'No account needed. This development build does not collect files '
+            'or connect to an online service.',
+          ),
+          const SizedBox(height: 32),
+          FilledButton(
+            onPressed: onContinue,
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+            child: const Text('Get started'),
+          ),
+          TextButton(
+            onPressed: onContinue,
+            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+            child: const Text('Skip introduction'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Page extends StatelessWidget {
+  const _Page({
+    required this.section,
+    required this.theme,
+    required this.persistent,
+    required this.onTheme,
+    required this.onTools,
+  });
+  final _Section section;
+  final ThemeMode theme;
+  final bool persistent;
+  final ValueChanged<ThemeMode> onTheme;
+  final VoidCallback onTools;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: _ReadingColumn(
+      children: [
+        Text(section.label, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 20),
+        switch (section) {
+          _Section.home => _Panel(
+            icon: Icons.auto_awesome_outlined,
+            title: 'Your workspace',
+            description: 'Tools appear here once they are ready to use.',
+            action: OutlinedButton(
+              onPressed: onTools,
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
+              child: const Text('View tools'),
+            ),
+          ),
+          _Section.tools => const _Panel(
+            icon: Icons.grid_view_outlined,
+            title: 'No tools released in this build',
+            description: 'Unverified tools are kept out of the catalog.',
+          ),
+          _Section.history => const _Panel(
+            icon: Icons.history,
+            title: 'No exports yet',
+            description: 'Completed exports will appear here when available.',
+          ),
+          _Section.settings => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: DropdownButtonFormField<ThemeMode>(
+                    initialValue: theme,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Appearance',
+                      helperText: persistent
+                          ? null
+                          : 'Applies for this session',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: ThemeMode.system,
+                        child: Text('Use device setting'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.light,
+                        child: Text('Light'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.dark,
+                        child: Text('Dark'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) onTheme(value);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const _Panel(
+                icon: Icons.shield_outlined,
+                title: 'Privacy',
+                description:
+                    'This development build has no account, ads or '
+                    'online file processing.',
+              ),
+            ],
+          ),
+        },
+      ],
+    ),
+  );
+}
+
+class _ReadingColumn extends StatelessWidget {
+  const _ReadingColumn({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.all(24),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.icon});
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Icon(icon, color: colors.onPrimaryContainer),
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Badge(icon: icon),
+            const SizedBox(height: 16),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(description),
+            if (action != null) ...[const SizedBox(height: 16), action!],
+          ],
+        ),
+      ),
+    ),
+  );
+}

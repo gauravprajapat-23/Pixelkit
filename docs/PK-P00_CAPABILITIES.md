@@ -22,3 +22,13 @@
 ## Host evidence
 
 Run `python tool/reference/reference_media.py` with Poppler and FFmpeg/libx264. Verified seven checks: malformed PDF rejection; page-order/text/rotation preserved on merge and split; timed video trim; compression with audio; silent compression; source SHA-256 preserved. This reference only validates synthetic fixtures and the independent host oracles. It does not validate Media3, the app's PDF engine, OCR or an Android device.
+
+## Development baseline verification
+
+- Flutter 3.50.3 with Dart 3.14.3 and Android 26 minimum / 36 compile and target. The Android package is only a development ID. Release variant disabled; no secrets or workflow configuration.
+- `flutter pub get` resolved locked dependencies. `flutter analyze --no-pub`: no issues. `flutter test --no-pub`: 5/5, covering navigation, narrow-screen 2× text, desktop-width navigation rail, preference persistence and safe fallback.
+- AAPT2 compiled Android XML drawables/themes against the installed toolchain; main manifest declares no permissions. Full Android debug package and physical-device acceptance are separate, still open.
+- Photo/QR harness: `dart analyze` passed; 7 desktop image fixtures and 3 PNGs independently decoded with ZBar (text, URL and Unicode). All eight EXIF orientations, large-file guards, encode performance and Android coverage remain open.
+- No release tools are enabled in the shell. Next: APK verification, then P01 catalog/settings gates and P02 file picker, transactional export and cancellable job lifecycle.
+
+**Android build blocker.** Android SDK was discovered and Gradle 9.5.0 was bootstrapped from the official distribution with SHA-256 verification. `flutter build apk --debug --no-pub` then failed in Flutter's included Gradle build while resolving `org.gradle.kotlin.kotlin-dsl:6.5.7` via the plugin portal. The official marker POM returned HTTP 200 over HTTPS with curl; the Gradle process did not resolve it. No APK, app install, emulator or physical-device test was completed. Keep the pinned Flutter version until a clean Gradle resolution and local build can be verified.

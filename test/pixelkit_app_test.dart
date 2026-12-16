@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pixelkit/app/pixelkit_app.dart';
+import 'package:pixelkit/app/preferences.dart';
+import 'package:pixelkit/app/session.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('stored settings restore and ordered changes persist', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding.complete.v1': true,
+      'appearance.theme.v1': 'dark',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        preferenceStoreProvider.overrideWithValue(
+          DevicePreferences(preferences),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(appSessionProvider).introComplete, isTrue);
+    expect(container.read(appSessionProvider).appearance, ThemeMode.dark);
+    final controller = container.read(appSessionProvider.notifier);
+    controller.setAppearance(ThemeMode.light);
+    controller.setAppearance(ThemeMode.system);
+    await Future<void>.delayed(Duration.zero);
+    await preferences.reload();
+    expect(DevicePreferences(preferences).appearance, ThemeMode.system);
+    expect(preferences.getString('appearance.theme.v1'), 'system');
+  });
+
+  test('invalid stored preferences fall back to safe defaults', () async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding.complete.v1': 'bad',
+      'appearance.theme.v1': 123,
+    });
+    final store = DevicePreferences(await SharedPreferences.getInstance());
+    expect(store.introComplete, isFalse);
+    expect(store.appearance, ThemeMode.system);
+  });
+
+  testWidgets('onboarding, tools and history expose honest empty states', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: PixelKitApp()));
+    expect(find.text('Get started'), findsOneWidget);
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('No tools released in this build'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.history_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('No exports yet'), findsOneWidget);
+  });
+
+  testWidgets('wide devices get a navigation rail and theme selection works', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const ProviderScope(child: PixelKitApp()));
+    await tester.tap(find.text('Skip introduction'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use device setting'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+  });
+
+  testWidgets('narrow onboarding scrolls at 2x text scale', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 480);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(const ProviderScope(child: PixelKitApp()));
+    await tester.ensureVisible(find.text('Get started'));
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

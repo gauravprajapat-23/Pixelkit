@@ -8,7 +8,7 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | Phase | Scope | Dependencies | Exit gate | Status |
 |---|---|---|---|---|
 | PK-P00 | Repository, dependency/license audit, capability spikes, device matrix | None | Buildable baseline and documented feasibility | In progress |
-| PK-P01 | Theme, navigation, onboarding, catalog, settings | P00 build | Widget tests and accessible navigation | Pending |
+| PK-P01 | Theme, navigation, onboarding, catalog, settings | P00 build | Widget tests and accessible navigation | In progress |
 | PK-P02 | File picker, job engine, cache, exports, history | P01 shell | Offline file lifecycle and interruption tests | Pending |
 | PK-P03 | T01–T08 photo tools | P02 + image spike | Fixture and device acceptance for all eight | Pending |
 | PK-P04 | T09–T11 PDF tools | P02 + PDF spike | Page count/order and corrupted input tests | Pending |
@@ -26,15 +26,15 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 |---|---|---|---|---|
 | PK-P00-01 | Inspect repository and read PRD | None | Check source, branches and workflows; read all 171 lines | Verified: repository had no branches and the entire PRD was read |
 | PK-P00-02 | Traceability tracker | P00-01 | 13 phase rows, 56 tool rows, 15 QA rows, gate and status for each | Verified by structural count; DEVELOPMENT_TRACKER.md |
-| PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | In progress |
-| PK-P00-04 | Photo/QR feasibility | P00-01 | Format, alpha, orientation, limits and independent QR roundtrip verified | In progress; bench and device checks pending |
+| PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | Flutter 3.50.3 / Dart 3.14.3, app and dependency locks verified; APK packaging blocked by Gradle Kotlin DSL 6.5.7 resolution on cloud; android/, pubspec.lock, .flutter-version |
+| PK-P00-04 | Photo/QR feasibility | P00-01 | Format, alpha, orientation, limits and independent QR roundtrip verified | Host evidence: 7 photo checks + 3 independently decoded QR fixtures pass; full EXIF, limits and device checks pending; tool/photo_qr/ |
 | PK-P00-05 | PDF feasibility | P00-01 | Order/count/text/rotation preserved; corrupt and encrypted inputs rejected | Desktop reference verified; Android adapter/device pending |
-| PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop Media3 reference fixtures verified; Android and OCR pending |
+| PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop PDF/video reference fixtures verified; Android and OCR pending |
 | PK-P00-07 | Commercial/license review | P00-01 | Record exact SDK, codec, tools, model, fixture and transitive notices; exclude unapproved assets | In progress |
 | PK-P00-08 | Device matrix and production identity | P00-01 | API 26 low-memory, API 33+, current API midrange, tablet/landscape and Android 16KB; owner-approved app ID | Pending; proposed com.pixelkit.studio is not confirmed |
-| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | Pending |
+| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | In progress: shell and 2x-text widget checks pass; editor routes/device pending |
 | PK-P01-02 | Home, catalog and favorites | P01-01 | Search, recent, favorites and six categories; no unreleased or nonfunctional tool actions | Pending |
-| PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | Pending |
+| PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | In progress: theme and onboarding persist; locale, favorites and later settings pending |
 | PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits, cancellation/denial, URI reads | Pending |
 | PK-P02-02 | Typed jobs and workers | P02-01 | Typed definitions/requests/results/errors; bounded concurrency, progress, cancellation and duplicate completion tests | Pending |
 | PK-P02-03 | Atomic cache, output and sharing | P02-02 | Write temp then verify; MediaStore/SAF and share/reopen; originals preserved; recover after interruption | Pending |

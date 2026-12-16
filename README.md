@@ -1,0 +1,30 @@
+# PixelKit
+
+Android-first offline media and document tools. This development branch has the app shell and independent capability checks, not a production tool catalog.
+
+- [Development tracker](DEVELOPMENT_TRACKER.md)
+- [PK-P00 capability and licensing gates](docs/PK-P00_CAPABILITIES.md)
+
+## Local Android development
+
+Use Flutter 3.50.3 / Dart 3.14.3, JDK 17+ (JDK 21 on the validation host), and Android SDK 36. Android minimum OS is API 26. The development application ID is `com.example.pixelkit.dev`; release builds are intentionally disabled until the owner approves the permanent package and supplies signing configuration locally.
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+Run host-only feasibility checks (not Android adapter or device verification):
+
+```sh
+python tool/reference/reference_media.py
+cd tool/photo_qr
+dart pub get
+dart analyze
+dart run bin/verify.dart /tmp/pixelkit-photo-output
+python verify_qr.py /tmp/pixelkit-photo-output
+```
+
+The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR decoding uses Pillow and Linux libzbar. These are development oracles only and are not bundled with Android. Do not enable GitHub Actions, deploy or publish from this branch without authorization.
