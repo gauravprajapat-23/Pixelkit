@@ -20,6 +20,8 @@ class MainActivity : FlutterActivity() {
     private var optionalVideo: AutoCloseable? = null
     private var optionalPreview: AutoCloseable? = null
     private var optionalOcr: AutoCloseable? = null
+    private var optionalTestAds: AutoCloseable? = null
+    private var unavailableTestAds: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -45,6 +47,24 @@ class MainActivity : FlutterActivity() {
                 "PixelTextRecognition", arrayOf(Context::class.java, BinaryMessenger::class.java),
                 this, messenger,
             )
+            optionalTestAds = loadOptional(
+                "PixelTestAds", arrayOf(Activity::class.java, BinaryMessenger::class.java),
+                this, messenger,
+            )
+        }
+        if (optionalTestAds == null) {
+            unavailableTestAds = MethodChannel(messenger, "pixelkit/test_ads").also { channel ->
+                channel.setMethodCallHandler { call, reply ->
+                    when (call.method) {
+                        "capabilities", "requestConsent", "showPrivacyOptions", "loadTestAd",
+                        "cancelPending" -> reply.success(mapOf(
+                            "available" to false, "status" to "unavailable",
+                            "privacyOptionsRequired" to false, "outcome" to "unavailable",
+                        ))
+                        else -> reply.notImplemented()
+                    }
+                }
+            }
         }
         nativePreview = MethodChannel(messenger, "pixelkit/native_preview").also { channel ->
             channel.setMethodCallHandler { call, reply ->
@@ -64,6 +84,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        unavailableTestAds?.setMethodCallHandler(null)
+        unavailableTestAds = null
+        closeOptional(optionalTestAds)
+        optionalTestAds = null
         nativePreview?.setMethodCallHandler(null)
         nativePreview = null
         closeOptional(optionalPreview)

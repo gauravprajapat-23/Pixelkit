@@ -23,6 +23,22 @@ void main() {
     });
   }
 
+  testWidgets('debug consent disclosure is separate from ordinary file tools', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: SettingsInfo(hasOcr: false, hasTestAds: true)),
+      ),
+    );
+    expect(find.text('Test ads'), findsOneWidget);
+    await tester.tap(find.text('Privacy'));
+    await tester.pumpAndSettle();
+    expect(find.text('This build does not show ads.'), findsOneWidget);
+    expect(find.textContaining('can contact Google'), findsOneWidget);
+    expect(find.textContaining('do not require these tools'), findsOneWidget);
+  });
+
   testWidgets('help and licenses work on narrow screens at 2x text', (
     tester,
   ) async {

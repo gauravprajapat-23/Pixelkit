@@ -247,6 +247,58 @@ void main() {
     expect(find.text('PDF Split'), findsNothing);
   });
 
+  testWidgets('Test ads is debug opt-in and Settings probes passively', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('pixelkit/test_ads');
+    final calls = <String>[];
+    var nativeReady = false;
+    var pageKey = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (!nativeReady) return {'available': true};
+      return <String, Object>{
+        'available': true,
+        'status': 'idle',
+        'privacyOptionsRequired': false,
+        'outcome': 'ok',
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> openSettings({required bool preview}) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(++pageKey),
+          child: PixelKitApp(enableToolPreview: preview),
+        ),
+      );
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    await openSettings(preview: false);
+    expect(calls, isEmpty);
+    expect(find.text('Test ads'), findsNothing);
+
+    await openSettings(preview: true);
+    expect(find.text('Test ads'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    nativeReady = true;
+    await openSettings(preview: true);
+    final testAds = find.text('Test ads');
+    await tester.ensureVisible(testAds);
+    await tester.tap(testAds);
+    await tester.pumpAndSettle();
+    expect(find.text('Test ads'), findsOneWidget);
+    expect(calls, isNotEmpty);
+    expect(calls.every((method) => method == 'capabilities'), isTrue);
+  });
+
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,
   ) async {

@@ -1,10 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'test_ads_screen.dart';
+
 /// Local help and transparency. No network lookup or external links are
 /// required to read these pages.
 class SettingsInfo extends StatelessWidget {
-  const SettingsInfo({super.key, required this.hasOcr});
+  const SettingsInfo({
+    super.key,
+    required this.hasOcr,
+    this.hasTestAds = false,
+  });
   final bool hasOcr;
+  final bool hasTestAds;
 
   void _show(BuildContext context, String title, List<String> sections) {
     Navigator.of(context).push<void>(
@@ -57,6 +64,10 @@ class SettingsInfo extends StatelessWidget {
                 'the list, not the saved files. PixelKit does not store '
                 'source files or extracted text in History.',
             'This build does not show ads.',
+            if (hasTestAds)
+              'The optional Test ads tools can contact Google when you '
+                  'check consent or load a sample. Editing and exporting '
+                  'files do not require these tools.',
             if (hasOcr)
               'Text from Image uses a bundled Google ML Kit Latin model. '
                   'Recognition is designed to run on device. The SDK may '
@@ -90,6 +101,18 @@ class SettingsInfo extends StatelessWidget {
           onTap: () =>
               showLicensePage(context: context, applicationName: 'PixelKit'),
         ),
+        if (hasTestAds) ...[
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.science_outlined),
+            title: const Text('Test ads'),
+            subtitle: const Text('Debug only. No ads shown.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const TestAdsScreen()),
+            ),
+          ),
+        ],
       ],
     ),
   );

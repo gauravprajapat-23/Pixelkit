@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
 import '../core/services/pdf_pages_service.dart';
+import '../core/services/test_ads_service.dart';
 import '../core/services/video_edit_service.dart';
 import '../features/catalog/home_tools_panel.dart';
 import '../features/catalog/tool_catalog.dart';
@@ -61,6 +62,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
 
   NativePreviewCapabilities _native = const NativePreviewCapabilities();
   int _probeVersion = 0;
+  bool _testAdsAvailable = false;
 
   @override
   void initState() {
@@ -73,6 +75,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
     super.didUpdateWidget(oldWidget);
     if (widget.enableToolPreview != oldWidget.enableToolPreview) {
       _native = const NativePreviewCapabilities();
+      _testAdsAvailable = false;
       _probeNativeModules();
     }
   }
@@ -82,6 +85,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
     if (!kDebugMode || !widget.enableToolPreview) return;
     // A missing or slow PDF module must not delay independent media tools.
     unawaited(_probePdfPages(version));
+    unawaited(_probeTestAds(version));
     final registered = await NativePreviewCapabilities.read();
     final supportedVideo =
         registered.video && await const VideoEditService().available();
@@ -106,6 +110,14 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
           pdfPages: available,
         ),
       );
+    }
+  }
+
+  Future<void> _probeTestAds(int version) async {
+    // Passive query only. UMP and demo ad loads require Settings actions.
+    final available = await const TestAdsService().available();
+    if (mounted && version == _probeVersion && available != _testAdsAvailable) {
+      setState(() => _testAdsAvailable = available);
     }
   }
 
@@ -181,6 +193,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 onTools: () => select(_Section.tools.index),
                 showReviewTools: kDebugMode && widget.enableToolPreview,
                 native: _native,
+                testAdsAvailable: _testAdsAvailable,
                 history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
@@ -250,6 +263,7 @@ class _Page extends StatelessWidget {
     required this.onTools,
     required this.showReviewTools,
     required this.native,
+    required this.testAdsAvailable,
     required this.history,
   });
   final _Section section;
@@ -259,6 +273,7 @@ class _Page extends StatelessWidget {
   final VoidCallback onTools;
   final bool showReviewTools;
   final NativePreviewCapabilities native;
+  final bool testAdsAvailable;
   final AppExportHistory history;
 
   static const _reviewTools = <CatalogTool>[
@@ -510,7 +525,10 @@ class _Page extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SettingsInfo(hasOcr: native.ocr),
+                SettingsInfo(
+                  hasOcr: native.ocr,
+                  hasTestAds: showReviewTools && testAdsAvailable,
+                ),
               ],
             ),
           },

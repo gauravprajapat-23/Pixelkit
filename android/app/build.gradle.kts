@@ -13,6 +13,8 @@ plugins {
 // dependency graphs unchanged so an untested backend cannot ship by default.
 val enableNativeVideoPreview = providers.gradleProperty("pixelkit.dev.video")
     .map { it == "true" }.orElse(false)
+val enableTestAdsPreview = providers.gradleProperty("pixelkit.dev.ads")
+    .map { it == "true" }.orElse(false)
 val enableNativeOcrPreview = providers.gradleProperty("pixelkit.dev.ocr")
     .map { it == "true" }.orElse(false)
 
@@ -148,6 +150,11 @@ android {
     }
 
     sourceSets.named("debug") {
+        if (enableTestAdsPreview.get()) {
+            // One manifest per app source set; this alternate preserves debug INTERNET.
+            manifest.srcFile("src/nativeAds/AndroidManifest.xml")
+            kotlin.srcDir("src/nativeAds/kotlin")
+        }
         debugPdfiumAssets?.let { bundle ->
             jniLibs.srcDir(bundle.resolve("jniLibs"))
             assets.srcDir(bundle.resolve("assets"))
@@ -171,6 +178,10 @@ androidComponents {
 }
 
 dependencies {
+    if (enableTestAdsPreview.get()) {
+        add("debugImplementation", "com.google.android.gms:play-services-ads:25.6.0")
+        add("debugImplementation", "com.google.android.ump:user-messaging-platform:4.0.0")
+    }
     if (enableNativeVideoPreview.get()) {
         add("debugImplementation", "androidx.media3:media3-transformer:1.11.1")
         add("debugImplementation", "androidx.media3:media3-effect:1.11.1")
