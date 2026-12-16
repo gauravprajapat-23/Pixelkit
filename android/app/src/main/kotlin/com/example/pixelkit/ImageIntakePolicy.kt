@@ -4,6 +4,17 @@ import java.util.Locale
 
 internal object ImageIntakePolicy {
     const val maxBytes = 32L * 1024 * 1024
+    const val maxBatchItems = 8
+    const val maxBatchBytes = 64L * 1024 * 1024
+
+    enum class ByteLimit { single, batch }
+
+    // Compare with remaining budget rather than adding untrusted hints.
+    fun exceeded(bytes: Long, remainingBatch: Long = Long.MAX_VALUE): ByteLimit? = when {
+        bytes > maxBytes -> ByteLimit.single
+        bytes > remainingBatch -> ByteLimit.batch
+        else -> null
+    }
     private const val maxPixels = 24_000_000L
     private const val maxEdge = 16_384
     val mimeTypes: Array<String> get() = arrayOf("image/jpeg", "image/png", "image/webp")

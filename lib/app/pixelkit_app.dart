@@ -9,6 +9,8 @@ import '../features/compressor/compressor_screen.dart';
 import '../features/converter/converter_screen.dart';
 import '../features/resizer/resizer_screen.dart';
 import '../features/history/history_panel.dart';
+import '../features/passport/passport_screen.dart';
+import '../features/image_pdf/image_pdf_screen.dart';
 import '../features/geometry/crop_screen.dart';
 import '../features/watermark/watermark_screen.dart';
 import '../features/filters/filter_screen.dart';
@@ -246,6 +248,20 @@ class _Page extends StatelessWidget {
       aliases: ['warm', 'cool', 'mono', 'black and white'],
       icon: Icons.tune,
     ),
+    CatalogTool(
+      id: 'passport-photo',
+      label: 'Passport Photo',
+      category: CatalogCategory.photo,
+      aliases: ['print sheet', 'copies', 'id photo', 'millimeters'],
+      icon: Icons.badge_outlined,
+    ),
+    CatalogTool(
+      id: 'images-to-pdf',
+      label: 'Images to PDF',
+      category: CatalogCategory.pdf,
+      aliases: ['pictures to document', 'photos pages', 'convert pdf'],
+      icon: Icons.picture_as_pdf_outlined,
+    ),
   ];
   static const _recents = SharedPreferencesCatalogRecents();
 
@@ -258,6 +274,8 @@ class _Page extends StatelessWidget {
       'rotate-flip' => RotateScreen(history: history),
       'watermark' => WatermarkScreen(history: history),
       'photo-filters' => FilterScreen(history: history),
+      'passport-photo' => PassportScreen(history: history),
+      'images-to-pdf' => ImagePdfScreen(history: history),
       _ => null,
     };
     if (editor == null) return;

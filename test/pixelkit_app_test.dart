@@ -130,6 +130,24 @@ void main() {
     await tester.tap(find.text('Photo Filters'));
     await tester.pumpAndSettle();
     expect(find.text('Adjust the look of your photo'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'print sheet');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Passport Photo'));
+    await tester.tap(find.text('Passport Photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Arrange a print sheet'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'pictures to document');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Images to PDF'));
+    await tester.tap(find.text('Images to PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('One photo per page'), findsOneWidget);
   });
 
   testWidgets('wide devices get a navigation rail and theme selection works', (

@@ -29,9 +29,9 @@ python verify_qr.py /tmp/pixelkit-photo-output
 
 The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR decoding uses Pillow and Linux libzbar. These are development oracles only and are not bundled with Android. Do not enable GitHub Actions, deploy or publish from this branch without authorization.
 
-## Photo tool review
+## Tool review
 
-Image Compressor, Image Resizer, Image Converter, Crop Photo, Rotate & Flip, Watermark and Photo Filters are available only in a debug session with the
+Image Compressor, Image Resizer, Image Converter, Crop Photo, Rotate & Flip, Watermark, Photo Filters, Passport Photo and Images to PDF are available only in a debug session with the
 `PIXELKIT_TOOL_PREVIEW=true` Dart define. They process real JPEG, PNG and WebP
 files locally, use Android's picker, verify the written SAF destination or API 29+ gallery output
 before saying Saved, and hand shares to Android's chooser. Opening the chooser
@@ -40,6 +40,6 @@ does not mean the file was delivered. No files are processed on a server.
 For host verification use `flutter pub get`, then `dart pub get` inside
 `tool/photo_qr`, then `flutter analyze --no-pub` and `flutter test --no-pub`
 from the root. Host tests do not validate actual device providers or share targets.
-Android packaging is deferred. History records only verified saves and never
+Images to PDF uses [these pinned offline dependencies](docs/PK-P04_PDF_DEPENDENCIES.md). Android packaging is deferred. History records only verified saves and never
 deletes files. Opening a past SAF export can depend on current provider access.
 See the [tracker](DEVELOPMENT_TRACKER.md) for remaining device checks and work.

@@ -15,6 +15,8 @@ import '../filters/filter_engine.dart';
 import '../geometry/geometry_controls.dart';
 import '../geometry/geometry_engine.dart';
 import '../resizer/resize_engine.dart';
+import '../passport/passport_engine.dart';
+import '../passport/passport_controls.dart';
 import '../watermark/watermark_engine.dart';
 import '../watermark/watermark_text.dart';
 
@@ -81,6 +83,15 @@ enum PhotoTool {
     'Filter',
     'filtered',
     'photo-filters',
+  ),
+  passport(
+    'Passport Photo',
+    'Arrange a print sheet',
+    'Create print sheet',
+    'Cancel print sheet',
+    'Print sheet',
+    'print-sheet',
+    'passport-photo',
   );
 
   const PhotoTool(
@@ -124,6 +135,7 @@ typedef _PhotoMetrics = ({
   bool colorProfileRemoved,
   bool flattenedTransparency,
   bool? targetMet,
+  String? note,
 });
 typedef _WatermarkWork = ({
   WatermarkOptions options,
@@ -150,6 +162,7 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
             colorProfileRemoved: resized.colorProfileRemoved,
             flattenedTransparency: false,
             targetMet: null,
+            note: null,
           ),
         );
       }
@@ -167,6 +180,7 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
             colorProfileRemoved: converted.colorProfileRemoved,
             flattenedTransparency: converted.transparencyFlattened,
             targetMet: null,
+            note: null,
           ),
         );
       }
@@ -186,6 +200,7 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
             colorProfileRemoved: geometry.colorProfileRemoved,
             flattenedTransparency: false,
             targetMet: null,
+            note: null,
           ),
         );
       }
@@ -203,6 +218,7 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
             colorProfileRemoved: filtered.colorProfileRemoved,
             flattenedTransparency: false,
             targetMet: null,
+            note: null,
           ),
         );
       }
@@ -222,6 +238,27 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
             colorProfileRemoved: marked.colorProfileRemoved,
             flattenedTransparency: false,
             targetMet: null,
+            note: null,
+          ),
+        );
+      }
+      if (options is PassportOptions) {
+        final sheet = renderPassportSheet(bytes, options);
+        return (
+          bytes: sheet.bytes,
+          metrics: (
+            width: sheet.width,
+            height: sheet.height,
+            originalBytes: sheet.originalBytes,
+            outputBytes: sheet.outputBytes,
+            mimeType: sheet.mimeType,
+            extension: sheet.extension,
+            colorProfileRemoved: sheet.colorProfileRemoved,
+            flattenedTransparency: false,
+            targetMet: null,
+            note: sheet.sourceUpscaled
+                ? 'Some pixels were enlarged. Use a sharper original if detail looks soft.'
+                : '300 DPI PNG. Print at actual size (100%).',
           ),
         );
       }
@@ -238,6 +275,7 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
           colorProfileRemoved: compressed.colorProfileRemoved,
           flattenedTransparency: false,
           targetMet: compressed.targetMet,
+          note: null,
         ),
       );
     });
@@ -281,6 +319,11 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   bool get _cropping => widget.tool == PhotoTool.crop;
   bool get _rotating => widget.tool == PhotoTool.rotate;
   bool get _geometry => _cropping || _rotating;
+  bool get _passport => widget.tool == PhotoTool.passport;
+  final _printWidth = TextEditingController();
+  final _printHeight = TextEditingController();
+  final _printCopies = TextEditingController(text: '1');
+  PassportSheet _sheet = PassportSheet.fourBySix;
   bool get _filtering => widget.tool == PhotoTool.filter;
   bool get _watermarking => widget.tool == PhotoTool.watermark;
   PhotoFilter _filter = PhotoFilter.original;
@@ -344,6 +387,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     if (_picking) unawaited(_ignore(widget.input.cancel()));
     _filterTimer?.cancel();
     _watermarkText.dispose();
+    _printWidth.dispose();
+    _printHeight.dispose();
+    _printCopies.dispose();
     _target.dispose();
     _width.dispose();
     _height.dispose();
@@ -538,6 +584,10 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     _opacity = .75;
     _watermarkScale = .30;
     _overlayLocal = false;
+    _printWidth.clear();
+    _printHeight.clear();
+    _printCopies.text = '1';
+    _sheet = PassportSheet.fourBySix;
     _rotation = const GeometryRotation(quarterTurns: 0);
     final preview = _geometryPreview;
     _crop = preview == null
@@ -613,6 +663,24 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       options = crop;
     } else if (_rotating) {
       options = _rotation;
+    } else if (_passport) {
+      final printOptions = PassportOptions(
+        photoWidthMm:
+            double.tryParse(_printWidth.text.replaceAll(',', '.')) ?? 0,
+        photoHeightMm:
+            double.tryParse(_printHeight.text.replaceAll(',', '.')) ?? 0,
+        copies: int.tryParse(_printCopies.text) ?? 0,
+        sheet: _sheet,
+      );
+      try {
+        planPassportSheet(printOptions);
+      } on PassportException {
+        setState(
+          () => _problem = 'Enter positive photo dimensions and a number of copies that fit the selected sheet.',
+        );
+        return;
+      }
+      options = printOptions;
     } else if (_filtering) {
       options = FilterSettings(filter: _filter, intensity: _intensity);
     } else if (_watermarking) {
@@ -718,6 +786,8 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       } on WatermarkTextException {
         throw const JobException(JobFailureCode.invalidInput);
       } on WatermarkException {
+        throw const JobException(JobFailureCode.invalidInput);
+      } on PassportException {
         throw const JobException(JobFailureCode.invalidInput);
       }
       context.checkpoint();
@@ -1149,7 +1219,20 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                       }),
                     ),
                 const SizedBox(height: 16),
-                if (_watermarking)
+                if (_passport)
+                  PassportControls(
+                    width: _printWidth,
+                    height: _printHeight,
+                    copies: _printCopies,
+                    sheet: _sheet,
+                    enabled: !_busy,
+                    onSheet: (value) => setState(() {
+                      _sheet = value;
+                      _problem = null;
+                    }),
+                    onEdit: () => setState(() => _problem = null),
+                  )
+                else if (_watermarking)
                   _buildWatermarkControls()
                 else if (_resizing) ...[
                   SwitchListTile(
@@ -1286,6 +1369,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                 if (widget.tool == PhotoTool.compressor &&
                     output.result.outputBytes >= output.result.originalBytes)
                   const Text('This result is not smaller than your original.'),
+                if (output.result.note case final note?) Text(note),
                 if (output.result.flattenedTransparency)
                   const Text(
                     'Transparency was replaced with a white background.',
@@ -1304,6 +1388,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     PhotoTool.rotate => 'Transformed image',
                     PhotoTool.watermark => 'Watermarked image',
                     PhotoTool.filter => 'Filtered image',
+                    PhotoTool.passport => 'Printable photo sheet',
                   },
                 ),
                 const SizedBox(height: 12),

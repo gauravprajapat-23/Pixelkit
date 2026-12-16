@@ -33,13 +33,18 @@ internal class PixelFileInput(
     private val worker = Executors.newSingleThreadExecutor()
     private var selection: Selection? = null
 
-    private class Selection(val reply: MethodChannel.Result) {
+    private class Selection(
+        val reply: MethodChannel.Result,
+        val batch: Boolean,
+        val limit: Int,
+    ) {
         val cancelled = AtomicBoolean()
         val signal = CancellationSignal()
         var copying = false // Main thread only.
     }
 
     private class Failure(val code: String) : Exception()
+    private data class Asset(val uri: Uri, val name: String?)
 
     init {
         worker.execute {
@@ -50,7 +55,15 @@ internal class PixelFileInput(
         }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "pickImage" -> launch(call.argument<Boolean>("localOnly") == true, result)
+                "pickImage" -> launch(call.argument<Boolean>("localOnly") == true, false, 1, result)
+                "pickImages" -> {
+                    val limit = call.argument<Int>("limit")
+                    if (limit == null || limit !in 1..ImageIntakePolicy.maxBatchItems) {
+                        result.error("tooMany", null, null)
+                    } else {
+                        launch(call.argument<Boolean>("localOnly") == true, true, limit, result)
+                    }
+                }
                 "cancel" -> {
                     cancelImport()
                     result.success(null)
@@ -85,23 +98,30 @@ internal class PixelFileInput(
 
     @Suppress("DEPRECATION")
     @SuppressLint("NewApi") // ACTION_PICK_IMAGES is also provided by SDK extension R 2.
-    private fun launch(localOnly: Boolean, reply: MethodChannel.Result) {
+    private fun launch(localOnly: Boolean, batch: Boolean, limit: Int, reply: MethodChannel.Result) {
         if (selection != null) {
             reply.error("busy", null, null)
             return
         }
-        selection = Selection(reply)
+        selection = Selection(reply, batch, limit)
         if (!localOnly && hasPlatformPicker()) {
             try {
-                activity.startActivityForResult(
-                    Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"),
-                    PICK_IMAGE,
-                )
+                val picker = Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                if (limit > 1) {
+                    val supportedLimit = MediaStore.getPickImagesMaxLimit()
+                    if (supportedLimit <= 1) throw IllegalArgumentException()
+                    picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, minOf(limit, supportedLimit))
+                }
+                activity.startActivityForResult(picker, PICK_IMAGE)
                 return
             } catch (_: ActivityNotFoundException) {
                 // Devices without a platform Photo Picker use DocumentsUI.
             } catch (_: SecurityException) {
                 // The document selector is the permissionless fallback.
+            } catch (_: IllegalArgumentException) {
+                // An OEM may not support this picker limit; use DocumentsUI.
+            } catch (_: LinkageError) {
+                // Allow SAF on extensions without an operational picker cap.
             }
         }
         try {
@@ -111,7 +131,8 @@ internal class PixelFileInput(
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .setType("image/*")
                     .putExtra(Intent.EXTRA_MIME_TYPES, ImageIntakePolicy.mimeTypes)
-                    .putExtra(Intent.EXTRA_LOCAL_ONLY, localOnly),
+                    .putExtra(Intent.EXTRA_LOCAL_ONLY, localOnly)
+                    .apply { if (limit > 1) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) },
                 PICK_IMAGE,
             )
         } catch (_: ActivityNotFoundException) {
@@ -137,14 +158,25 @@ internal class PixelFileInput(
             current.reply.success(null)
             return true
         }
-        val uri = data?.data
-        if (uri == null || uri.scheme != "content") {
+        val clip = data?.clipData
+        val count = clip?.itemCount ?: if (data?.data != null) 1 else 0
+        if (count > current.limit) {
+            selection = null
+            current.reply.error("tooMany", null, null)
+            return true
+        }
+        val uris: List<Uri?> = if (clip == null) listOfNotNull(data?.data)
+            else (0 until count).map { index ->
+                val itemUri: Uri? = clip.getItemAt(index).uri
+                itemUri
+            }
+        if (uris.isEmpty() || uris.any { it == null || it.scheme != "content" || it.authority.isNullOrEmpty() }) {
             selection = null
             current.reply.error("unavailable", null, null)
             return true
         }
         current.copying = true
-        worker.execute { copyAndReply(uri, current) }
+        worker.execute { copyAndReply(uris.filterNotNull(), current) }
         return true
     }
 
@@ -155,87 +187,127 @@ internal class PixelFileInput(
         worker.shutdown()
     }
 
-    private fun copyAndReply(uri: Uri, current: Selection) {
+    private fun copyAndReply(uris: List<Uri>, current: Selection) {
         if (!cache.isDirectory && !cache.mkdirs()) {
             complete(current, code = "storage")
             return
         }
-        val token = UUID.randomUUID().toString()
-        val output = File(cache, token)
-        var accepted = false
+        val stages = ArrayList<File>(uris.size)
+        var result: Any? = null
+        var code: String? = null
         try {
-            val (name, declaredSize) = metadata(uri, current.signal)
-            if (declaredSize != null && declaredSize > ImageIntakePolicy.maxBytes) {
-                throw Failure("oversized")
-            }
-            val providerMime = try {
-                resolver.getType(uri)
-            } catch (_: RuntimeException) {
-                null // Some providers declare no MIME; inspect bytes regardless.
-            }
-            val length = copy(uri, output, current)
-            val mime = output.inputStream().use {
-                val header = ByteArray(12)
-                var count = 0
-                while (count < header.size) {
-                    val n = it.read(header, count, header.size - count)
-                    if (n <= 0) break
-                    count += n
+            val budget = if (current.batch) ImageIntakePolicy.maxBatchBytes else Long.MAX_VALUE
+            // Reject known oversized selections before writing any private byte.
+            var declaredTotal = 0L
+            val assets = uris.map { uri ->
+                if (current.cancelled.get()) throw OperationCanceledException()
+                val (name, declaredSize) = metadata(uri, current.signal)
+                if (declaredSize != null && declaredSize >= 0) {
+                    checkByteBudget(declaredSize, budget - declaredTotal)
+                    declaredTotal += declaredSize
                 }
-                ImageIntakePolicy.detectMime(header, count)
-            } ?: throw Failure(if (length == 0L) "corrupt" else "unsupported")
-            if (!ImageIntakePolicy.metadataMatches(name, providerMime, mime)) {
-                throw Failure("unsupported")
+                Asset(uri, name)
             }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(output.path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw Failure("corrupt")
-            if (!ImageIntakePolicy.dimensionsAllowed(bounds.outWidth, bounds.outHeight)) {
-                throw Failure("oversized")
+            var actualTotal = 0L
+            val copies = assets.map { asset ->
+                if (current.cancelled.get()) throw OperationCanceledException()
+                val token = UUID.randomUUID().toString()
+                val output = File(cache, token)
+                if (!output.createNewFile()) throw Failure("storage")
+                stages.add(output)
+                val (values, length) = copyAndInspect(asset, output, token, current, budget - actualTotal)
+                actualTotal += length
+                values
             }
             if (current.cancelled.get()) throw OperationCanceledException()
-            val values = mapOf(
-                "token" to token,
-                "path" to output.absolutePath,
-                "displayName" to ImageIntakePolicy.safeName(name, mime),
-                "mimeType" to mime,
-                "byteCount" to length,
-                "width" to bounds.outWidth,
-                "height" to bounds.outHeight,
-            )
-            accepted = true
-            complete(current, result = values, imported = output)
+            result = if (current.batch) copies else copies.single()
         } catch (_: OperationCanceledException) {
-            complete(current, code = if (current.cancelled.get()) null else "unavailable")
+            code = if (current.cancelled.get()) null else "unavailable"
         } catch (e: Failure) {
-            complete(current, code = e.code)
+            code = e.code
         } catch (_: SecurityException) {
-            complete(current, code = "denied")
+            code = "denied"
         } catch (_: IOException) {
-            complete(current, code = "storage")
-        } catch (_: IllegalArgumentException) {
-            complete(current, code = "unavailable")
+            code = "storage"
         } catch (_: RuntimeException) {
-            complete(current, code = "unavailable")
-        } finally {
-            if (!accepted) output.delete()
+            code = "unavailable"
+        }
+        if (result == null) {
+            removeStages(stages)
+            complete(current, code = code)
+        } else {
+            complete(current, result = result, stages = stages)
+        }
+    }
+
+    private fun copyAndInspect(
+        asset: Asset, output: File, token: String, current: Selection, remaining: Long,
+    ): Pair<Map<String, Any>, Long> {
+        val providerMime = try {
+            resolver.getType(asset.uri)
+        } catch (_: RuntimeException) {
+            null // Inspect bounded content regardless of a provider's metadata.
+        }
+        val length = copy(asset.uri, output, current, remaining)
+        val mime = output.inputStream().use {
+            val header = ByteArray(12)
+            var count = 0
+            while (count < header.size) {
+                val n = it.read(header, count, header.size - count)
+                if (n <= 0) break
+                count += n
+            }
+            ImageIntakePolicy.detectMime(header, count)
+        } ?: throw Failure(if (length == 0L) "corrupt" else "unsupported")
+        if (!ImageIntakePolicy.metadataMatches(asset.name, providerMime, mime)) throw Failure("unsupported")
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(output.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw Failure("corrupt")
+        if (!ImageIntakePolicy.dimensionsAllowed(bounds.outWidth, bounds.outHeight)) throw Failure("oversized")
+        if (current.cancelled.get()) throw OperationCanceledException()
+        return mapOf(
+            "token" to token,
+            "path" to output.absolutePath,
+            "displayName" to ImageIntakePolicy.safeName(asset.name, mime),
+            "mimeType" to mime,
+            "byteCount" to length,
+            "width" to bounds.outWidth,
+            "height" to bounds.outHeight,
+        ) to length
+    }
+
+    private fun checkByteBudget(bytes: Long, remaining: Long) {
+        when (ImageIntakePolicy.exceeded(bytes, remaining)) {
+            ImageIntakePolicy.ByteLimit.single -> throw Failure("oversized")
+            ImageIntakePolicy.ByteLimit.batch -> throw Failure("batchOversized")
+            null -> Unit
+        }
+    }
+
+    private fun removeStages(stages: List<File>) {
+        stages.forEach {
+            try { it.delete() } catch (_: SecurityException) {
+                // If an app-private unlink fails, startup pruning will retry.
+            }
         }
     }
 
     private fun complete(
         current: Selection,
-        result: Map<String, Any>? = null,
+        result: Any? = null,
         code: String? = null,
-        imported: File? = null,
+        stages: List<File> = emptyList(),
     ) {
         main.post {
             if (selection !== current) {
-                imported?.delete()
+                // Close may already have shut down the worker. These are at
+                // most eight unlinks of this selection's private files only.
+                removeStages(stages)
                 return@post
             }
             selection = null
             if (current.cancelled.get()) {
-                imported?.delete()
+                removeStages(stages)
                 current.reply.success(null)
             } else if (code != null) {
                 current.reply.error(code, null, null)
@@ -267,7 +339,7 @@ internal class PixelFileInput(
         return null to null
     }
 
-    private fun copy(uri: Uri, output: File, current: Selection): Long {
+    private fun copy(uri: Uri, output: File, current: Selection, remaining: Long): Long {
         if (current.cancelled.get()) throw OperationCanceledException()
         val descriptor = try {
             resolver.openAssetFileDescriptor(uri, "r", current.signal)
@@ -294,7 +366,7 @@ internal class PixelFileInput(
                         if (read < 0) break
                         if (read == 0) throw Failure("unavailable")
                         total += read
-                        if (total > ImageIntakePolicy.maxBytes) throw Failure("oversized")
+                        checkByteBudget(total, remaining)
                         sink.write(buffer, 0, read)
                     }
                 }

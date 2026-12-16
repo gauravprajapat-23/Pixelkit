@@ -23,5 +23,15 @@ fun main() {
     check(ImageIntakePolicy.safeName("../../some\\sample\u202e.jpg", "image/jpeg") == "sample.jpg")
     check(ImageIntakePolicy.safeName(null, "image/png") == "selected-image.png")
     check(ImageIntakePolicy.safeName("a".repeat(95) + "😀", "image/png").length == 95)
-    println("19 PixelKit image-intake policy assertions passed")
+    val mib = 1024L * 1024
+    check(ImageIntakePolicy.maxBatchItems == 8)
+    check(ImageIntakePolicy.maxBatchBytes == 64 * mib)
+    check(ImageIntakePolicy.exceeded(32 * mib) == null)
+    check(ImageIntakePolicy.exceeded(32 * mib + 1) == ImageIntakePolicy.ByteLimit.single)
+    check(ImageIntakePolicy.exceeded(12 * mib, 12 * mib) == null)
+    check(ImageIntakePolicy.exceeded(12 * mib + 1, 12 * mib) == ImageIntakePolicy.ByteLimit.batch)
+    check(ImageIntakePolicy.exceeded(1, 0) == ImageIntakePolicy.ByteLimit.batch)
+    check(ImageIntakePolicy.exceeded(Long.MAX_VALUE, 1) == ImageIntakePolicy.ByteLimit.single)
+    check(ImageIntakePolicy.exceeded(0, 0) == null)
+    println("28 PixelKit image-intake policy assertions passed")
 }
