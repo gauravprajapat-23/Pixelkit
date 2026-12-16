@@ -1,6 +1,6 @@
 # PixelKit development tracker
 
-Source: [PixelKit PRD v1.0](docs/PixelKit_PRD.md) (all 171 lines). Android-first; launch 15 tools, later expand to 56. Local processing, no account/database, no mandatory backend, no paid API, no placeholder tools. Do not run CI, deploy, activate live ads or publish.
+Source: [PixelKit PRD v1.0](docs/PixelKit_PRD.md) (all 171 lines). Android-first; launch 15 tools, later expand to 56. Local processing, no account/database, no mandatory backend, no paid API, no placeholder tools. Do not run further CI, deploy, activate live ads or publish without explicit approval.
 
 States: Verified only with recorded evidence for the exact criterion; In progress, Pending, Blocked otherwise. Device acceptance is separate from desk and host tests. Record evidence, touched files and blockers before closing a task.
 
@@ -11,7 +11,7 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-UX-01 | Premium Violet launch design | PixelKit PRD and P00 capability boundaries | Onboarding, Home, Tools, input, editor, processing, result, History, Settings; all 15 MVP tools and key recovery states | Design prototype ready for review; see [interactive HTML](docs/design/PixelKit-MVP-Prototype.html) and [handoff spec](docs/design/PixelKit-MVP-Design-Spec.md) |
 | PK-UX-02 | Approve direction and map to Flutter | PK-UX-01 | Confirm shared patterns, controls and 15 launch contracts before replacing the existing shell | Approved by owner on December 16, 2026; all 15 launch contracts mapped in the design handoff |
 
-**Latest sequence:** approved design → Flutter implementation and host verification → APK/AAB packaging at the final stage. APK work is deferred, not claimed complete.
+**Latest sequence:** approved design → Flutter implementation and host verification → APK/AAB packaging at the final stage. One separately approved debug APK was built and verified; Android device acceptance and the release AAB are still open.
 
 ## Phase gates
 | Phase | Scope | Dependencies | Exit gate | Status |
@@ -20,10 +20,10 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P01 | Theme, navigation, onboarding, catalog, settings | P00 build | Widget tests and accessible navigation | In progress |
 | PK-P02 | File picker, job engine, cache, exports, history | P01 shell | Offline file lifecycle and interruption tests | In progress: image intake, jobs, SAF and API 29+ Gallery export, share, and saved History integrated. Bounded PDF/MP4 intake wired in source; Android providers, interruption behavior and device acceptance remain. |
 | PK-P03 | T01–T08 photo tools | P02 + image spike | Fixture and device acceptance for all eight | All eight photo tools implemented in debug review; host fixtures pass. Device quality, performance and APK acceptance pending. |
-| PK-P04 | T09–T11 PDF tools | P02 + PDF spike | Page count/order and corrupted input tests | In progress: all three editors wired for debug review. Merge/Split use an explicitly prepared Android PDFium bundle, a failed-load gate and a shared strict worker verified against pinned Linux PDFium. APK inclusion, installed notices and device runtime remain unverified. |
+| PK-P04 | T09–T11 PDF tools | P02 + PDF spike | Page count/order and corrupted input tests | In progress: all three editors wired for debug review. Merge/Split use an explicitly prepared Android PDFium bundle, a failed-load gate and a shared strict worker verified against pinned Linux PDFium. The verified debug APK includes the pinned PDFium library and notice assets; installed visibility and native device runtime remain unverified. |
 | PK-P05 | T12–T15 media/OCR/QR | P02 + media/OCR/QR spikes | Playback, OCR and QR roundtrip tests | In progress: QR host-verified. Optional debug-only Trim/Compress and Latin OCR editors wired, native sources and mocked Android contract checks pass. Actual device codec/recognition, Gradle packaging and release review remain. |
 | PK-P06 | AdMob, consent, frequency caps | P01 settings + P02 job events | Test ads, offline/no-fill and reward callback tests | In progress: test-only eligibility/reward policy and opt-in Android consent/sample-load Settings wired and host-verified. No ad presentation path; APK/manifest, actual UMP, test loading and normal-flow placements remain. |
-| PK-P07 | MVP regression, privacy, signing, store assets | P03–P06 + devices + release config | All 15 tools verified; release candidate AAB | In progress: device matrix, privacy/backup controls, launcher resources, listing draft and synthetic inputs prepared. Android artifact, device acceptance, approved release identity/signing and store submission remain gated. |
+| PK-P07 | MVP regression, privacy, signing, store assets | P03–P06 + devices + release config | All 15 tools verified; release candidate AAB | In progress: device matrix, privacy/backup controls, launcher resources, listing draft and synthetic inputs prepared. Verified review APK available; real-device acceptance, release identity/signing, release AAB and store submission remain gated. |
 | PK-P08 | Phase B T16–T28 | P07 + model rights | Model license, quality, memory and offline gates | Pending |
 | PK-P09 | Phase C T29–T39 | P07 + codec matrix | Codec matrix and device playback gates | Pending |
 | PK-P10 | Phase D T40–T48 | P07 + document integrity | Document integrity and password handling gates | Pending |
@@ -35,7 +35,7 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 |---|---|---|---|---|
 | PK-P00-01 | Inspect repository and read PRD | None | Check source, branches and workflows; read all 171 lines | Verified: repository had no branches and the entire PRD was read |
 | PK-P00-02 | Traceability tracker | P00-01 | 13 phase rows, 56 tool rows, 15 QA rows, gate and status for each | Verified by structural count; DEVELOPMENT_TRACKER.md |
-| PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | Flutter 3.50.3 / Dart 3.14.3, app and dependency locks verified; APK packaging blocked by Gradle Kotlin DSL 6.5.7 resolution on cloud; android/, pubspec.lock, .flutter-version |
+| PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | Flutter 3.50.3 / Dart 3.14.3, app and dependency locks verified; verified Android debug APK with min API 26 and pinned Flutter via the approved GitHub run. Local cloud Gradle resolution remains blocked; production signing is separate. |
 | PK-P00-04 | Photo/QR feasibility | P00-01 | Format, alpha, orientation, limits and independent QR roundtrip verified | Host evidence: 7 photo checks + 3 independently decoded QR fixtures pass; full EXIF, limits and device checks pending; tool/photo_qr/ |
 | PK-P00-05 | PDF feasibility | P00-01 | Order/count/text/rotation preserved; corrupt and encrypted inputs rejected | Pinned desktop strict reference and optional Android source adapter verified. Android package, native load and device acceptance pending. |
 | PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop video reference fixtures verified; opt-in local OCR/Media3 editor sources and platform contracts checked. Android package, offline inference and actual playback pending. |
@@ -53,7 +53,7 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P05-01 | Native media/OCR bridge | P02 | Typed capability probe, background processing, typed failures and no sensitive logs | Optional native MP4 and bundled Latin OCR bridges registered only with explicit debug build flags and runtime capability checks. Combined Kotlin source compile passes; device processing, SDK disclosures and final package verification remain. |
 | PK-P06-01 | Test ads and UMP | P01-03, P02 | Debug/release IDs separate, consent/privacy controls and offline/no-fill behavior verified | Debug consent and load-only stage wired and source-tested; GMA 25.6.0/UMP 4.0.0 gated together. See [consent review](docs/PK-P06_TEST_ADS_CONSENT.md). Android packaging, real consent forms and sample traffic remain untested. |
 | PK-P06-02 | Placement, timing and reward guard | P06-01 | No ads startup/permissions/edit/processing/back; labeled native; ≤1 interstitial/3 completed jobs and ≥120s; no export gate; opt-in reward once | Host policy and placement contract verified: unique jobs, one-use foreground offers, preloaded test-only inventory, monotonic cooldown and exact callback ownership. Debug SDK sample loading is separate and cannot show ads. Android presentation/placement and device behavior remain pending. |
-| PK-P07-01 | MVP release gates | P03–P06 | 15 tools real-device accepted; signing/privacy/Data Safety/current policies/third-party notices/store assets complete; no known critical defects | In progress: [privacy and permissions source audit](docs/PK-P07_PRIVACY_AND_PERMISSIONS_AUDIT.md) and device test gates documented. No packaged evidence, submitted form or release approval. |
+| PK-P07-01 | MVP release gates | P03–P06 | 15 tools real-device accepted; signing/privacy/Data Safety/current policies/third-party notices/store assets complete; no known critical defects | In progress: [privacy and permissions source audit](docs/PK-P07_PRIVACY_AND_PERMISSIONS_AUDIT.md) and device test gates documented. Debug signature, package/min SDK, selected PDFium binaries/notices and absence of configured ad IDs verified from the review package. No device pass, submitted form or release approval. |
 | PK-P08-01 | Offline model manifests | P07, P00-07 | Pinned exact model checksum/version/license/size and device set; optional download consent and offline inference | Pending |
 | PK-P09-01 | Codec and playback matrix | P07, P05-01 | Track, timestamp, output playback and cancellation verified per codec/device | Pending |
 | PK-P10-01 | Docs privacy and encryption | P07, P04-01 | Camera only for scan; password accepted only when valid, never persisted/logged | Pending |
@@ -142,6 +142,13 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | QA-13 | Missing model/checksum failure | P08-01 | Explain availability; no fabricated AI result | Pending |
 | QA-14 | Metadata removal and privacy | P02 + T28 | Requested fields absent; no sensitive logs | Pending |
 | QA-15 | Release APK/AAB on real devices | P07 | Startup, permissions, all released tools verified | Pending |
+
+## Verified Android debug package (PK-P00-03 / PK-P07-01)
+
+- Build evidence: [GitHub run 49881635515](https://github.com/gauravprajapat-23/Pixelkit/actions/runs/49881635515) succeeded on `e3c14efcbf7a23d124ee0bff8fee8d1be79d4b85`. Flutter 3.50.3 and the dependency lock were verified before compile.
+- **Verified:** debug signature, `com.example.pixelkit.dev`, min Android API 26, pinned PDFium binaries/notices and absence of configured ad IDs. Build flags enable the PDF, video and bundled Latin OCR review tools, not test ads.
+- [Debug ZIP](https://github.com/gauravprajapat-23/Pixelkit/actions/runs/49881635515/artifacts/17038903230) contains `PixelKit-review-debug.apk` and `SHA256SUMS.txt`. GitHub artifact expiry: 2026-12-19 19:19:09 UTC. The review APK is not a release artifact.
+- **Next gate:** use the [device playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) and the [synthetic fixtures](tool/android_review/FIXTURES.md). First record an airplane-mode cold start, then T01 pick → compress → save → reopen/share, followed by offline PDF, video and fresh OCR runs. Record device/API/ABI and independent output evidence. QA-15, physical device checks, production signing, Data Safety and Play submission stay unverified.
 
 ## Release decisions
 - Confirm production package ID, branding, upload signing, ad IDs and privacy-policy URL. No credentials in Git. No real ads or Play submission without authorization.
