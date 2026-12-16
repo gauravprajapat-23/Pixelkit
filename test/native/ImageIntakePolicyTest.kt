@@ -1,0 +1,27 @@
+package com.example.pixelkit
+
+fun main() {
+    val jpg = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte())
+    val png = byteArrayOf(0x89.toByte()) + "PNG\r\n\u001a\n".toByteArray()
+    val webp = "RIFFddddWEBP".toByteArray()
+    check(ImageIntakePolicy.detectMime(jpg) == "image/jpeg")
+    check(ImageIntakePolicy.detectMime(png) == "image/png")
+    check(ImageIntakePolicy.detectMime(webp) == "image/webp")
+    check(ImageIntakePolicy.detectMime("RIFFddddWAVE".toByteArray()) == null)
+    check(ImageIntakePolicy.detectMime(webp, 10) == null)
+    check(ImageIntakePolicy.detectMime(byteArrayOf()) == null)
+    check(ImageIntakePolicy.dimensionsAllowed(6000, 4000))
+    check(!ImageIntakePolicy.dimensionsAllowed(6001, 4000))
+    check(!ImageIntakePolicy.dimensionsAllowed(Int.MAX_VALUE, Int.MAX_VALUE))
+    check(!ImageIntakePolicy.dimensionsAllowed(17_000, 1))
+    check(!ImageIntakePolicy.dimensionsAllowed(0, 1))
+    check(ImageIntakePolicy.metadataMatches("camera.JPG", "image/jpg", "image/jpeg"))
+    check(ImageIntakePolicy.metadataMatches(null, "application/octet-stream", "image/jpeg"))
+    check(!ImageIntakePolicy.metadataMatches("report.pdf", "image/jpeg", "image/jpeg"))
+    check(!ImageIntakePolicy.metadataMatches("photo.webp", "image/jpeg", "image/jpeg"))
+    check(!ImageIntakePolicy.metadataMatches("photo.png", "image/png", "image/jpeg"))
+    check(ImageIntakePolicy.safeName("../../some\\sample\u202e.jpg", "image/jpeg") == "sample.jpg")
+    check(ImageIntakePolicy.safeName(null, "image/png") == "selected-image.png")
+    check(ImageIntakePolicy.safeName("a".repeat(95) + "😀", "image/png").length == 95)
+    println("19 PixelKit image-intake policy assertions passed")
+}
