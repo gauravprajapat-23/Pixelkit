@@ -1,0 +1,113 @@
+name: PixelKit review APK
+
+# This explicit one-shot request does not run on normal source pushes or main.
+on:
+  push:
+    branches: [review/pixelkit-offline-foundation]
+    paths: [.github/workflows/pixelkit-review-apk.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build and verify a test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      FLUTTER_REV: 493b58a7f990b9f69491a0116208c713946ece77
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare pinned Flutter and Android tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter_dir="$RUNNER_TEMP/pixelkit-flutter"
+          git init -q "$flutter_dir"
+          git -C "$flutter_dir" remote add origin https://github.com/flutter/flutter.git
+          git -C "$flutter_dir" fetch --depth 1 origin "$FLUTTER_REV"
+          git -C "$flutter_dir" checkout --detach "$FLUTTER_REV"
+          test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$FLUTTER_REV"
+          echo "$flutter_dir/bin" >> "$GITHUB_PATH"
+          "$flutter_dir/bin/flutter" --version
+          "$flutter_dir/bin/flutter" precache --android
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          packages=()
+          test -f "$sdk_root/platforms/android-36/android.jar" || packages+=("platforms;android-36")
+          test -x "$sdk_root/build-tools/36.0.0/apksigner" || packages+=("build-tools;36.0.0")
+          test -f "$sdk_root/ndk/28.2.13676358/source.properties" || packages+=("ndk;28.2.13676358")
+          if (("${#packages[@]}")); then
+            "$sdkmanager" --sdk_root="$sdk_root" "${packages[@]}" </dev/null
+          fi
+      - name: Prepare checksum-pinned review PDFium
+        shell: bash
+        run: |
+          set -euo pipefail
+          archives="$RUNNER_TEMP/pdfium-archives"
+          bundle="$RUNNER_TEMP/pdfium-bundle"
+          mkdir -p "$archives"
+          for abi in arm arm64 x64; do
+            name="pdfium-android-${abi}.tgz"
+            curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+              "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8125/$name" \
+              --output "$archives/$name"
+          done
+          python3 tool/pdf_pages_spike/prepare_android_assets.py prepare "$archives" "$bundle"
+          python3 tool/pdf_pages_spike/prepare_android_assets.py verify "$bundle"
+          printf '\npixelkit.dev.video=true\npixelkit.dev.ocr=true\npixelkit.dev.ads=false\npixelkit.dev.pdfAssetsDir=%s\n' "$bundle" >> android/gradle.properties
+          echo "PIXELKIT_PDF_BUNDLE=$bundle" >> "$GITHUB_ENV"
+      - name: Build test APK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub --dart-define=PIXELKIT_TOOL_PREVIEW=true
+      - name: Verify APK signature and review contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          "$sdk_root/build-tools/36.0.0/apksigner" verify "$apk"
+          "$sdk_root/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/pixelkit-badging.txt"
+          grep -F "package: name='com.example.pixelkit.dev'" "$RUNNER_TEMP/pixelkit-badging.txt"
+          grep -F "sdkVersion:'26'" "$RUNNER_TEMP/pixelkit-badging.txt"
+          mkdir -p "$RUNNER_TEMP/pixelkit-artifact"
+          cp "$apk" "$RUNNER_TEMP/pixelkit-artifact/PixelKit-review-debug.apk"
+          cd "$RUNNER_TEMP/pixelkit-artifact"
+          sha256sum PixelKit-review-debug.apk > SHA256SUMS.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import os
+          bundle = Path(os.environ['PIXELKIT_PDF_BUNDLE'])
+          with ZipFile('PixelKit-review-debug.apk') as apk:
+              for file in bundle.rglob('*'):
+                  if file.is_file():
+                      path = file.relative_to(bundle).as_posix()
+                      if path.startswith('jniLibs/'):
+                          path = 'lib/' + path.removeprefix('jniLibs/')
+                      if apk.read(path) != file.read_bytes():
+                          raise SystemExit(f'Unexpected packaged PDFium asset: {path}')
+              manifest = apk.read('AndroidManifest.xml')
+              if any(x.encode(enc) in manifest
+                     for x in ['com.google.android.gms.ads.APPLICATION_ID', 'ca-app-pub-']
+                     for enc in ['utf-8', 'utf-16-le']):
+                  raise SystemExit('Ads metadata must not be present in this review APK')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PixelKit-review-debug-APK
+          path: ${{ runner.temp }}/pixelkit-artifact/*
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
