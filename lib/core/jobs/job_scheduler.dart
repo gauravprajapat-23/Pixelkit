@@ -21,6 +21,7 @@ enum JobFailureCode {
   queueFull,
   schedulerClosed,
   invalidInput,
+  consentRequired,
   unsupported,
   io,
   verificationFailed,

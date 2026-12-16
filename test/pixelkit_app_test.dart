@@ -67,13 +67,32 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('View tools'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open Image Compressor'));
+    await tester.ensureVisible(find.text('Image Compressor'));
+    await tester.tap(find.text('Image Compressor'));
     await tester.pumpAndSettle();
     expect(find.text('Choose photo'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Open Image Compressor'), findsOneWidget);
+    expect(find.text('Image Compressor'), findsOneWidget);
+    final search = find.byType(TextField);
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'pixels');
+    await tester.pumpAndSettle();
+    expect(find.text('Image Compressor'), findsNothing);
+    await tester.ensureVisible(find.text('Image Resizer'));
+    await tester.tap(find.text('Image Resizer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Resize to exact pixels'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'webp');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Image Converter'));
+    await tester.tap(find.text('Image Converter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Convert to another format'), findsOneWidget);
   });
 
   testWidgets('wide devices get a navigation rail and theme selection works', (

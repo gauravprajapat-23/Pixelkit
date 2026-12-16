@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
+import '../features/catalog/tool_catalog.dart';
 import '../features/compressor/compressor_screen.dart';
+import '../features/converter/converter_screen.dart';
+import '../features/resizer/resizer_screen.dart';
 import '../features/history/history_panel.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
@@ -109,7 +112,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 theme: session.appearance,
                 persistent: session.persistent,
                 onTools: () => select(_Section.tools.index),
-                showCompressor: kDebugMode && widget.enableToolPreview,
+                showReviewTools: kDebugMode && widget.enableToolPreview,
                 history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
@@ -177,7 +180,7 @@ class _Page extends StatelessWidget {
     required this.persistent,
     required this.onTheme,
     required this.onTools,
-    required this.showCompressor,
+    required this.showReviewTools,
     required this.history,
   });
   final _Section section;
@@ -185,105 +188,140 @@ class _Page extends StatelessWidget {
   final bool persistent;
   final ValueChanged<ThemeMode> onTheme;
   final VoidCallback onTools;
-  final bool showCompressor;
+  final bool showReviewTools;
   final AppExportHistory history;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: _ReadingColumn(
-      children: [
-        Text(section.label, style: Theme.of(context).textTheme.headlineMedium),
-        if (section == _Section.home) ...[
-          const SizedBox(height: 8),
-          const Text('Private tools for your everyday files.'),
-        ],
-        const SizedBox(height: 20),
-        switch (section) {
-          _Section.home => _Panel(
-            icon: Icons.auto_awesome_outlined,
-            title: 'Your offline workspace',
-            description: 'Your files stay on this device unless you choose to share or export them.',
-            action: OutlinedButton(
-              onPressed: onTools,
-              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
-              child: const Text('View tools'),
+  Widget build(BuildContext context) {
+    if (section == _Section.tools && showReviewTools) {
+      return SafeArea(
+        child: ToolCatalog(
+          tools: const [
+            CatalogTool(
+              id: 'image-compressor',
+              label: 'Image Compressor',
+              category: CatalogCategory.photo,
+              aliases: ['reduce size', 'kb', 'shrink'],
+              icon: Icons.photo_size_select_large_outlined,
             ),
+            CatalogTool(
+              id: 'image-resizer',
+              label: 'Image Resizer',
+              category: CatalogCategory.photo,
+              aliases: ['width', 'height', 'pixels', 'aspect ratio'],
+              icon: Icons.aspect_ratio,
+            ),
+            CatalogTool(
+              id: 'image-converter',
+              label: 'Image Converter',
+              category: CatalogCategory.photo,
+              aliases: ['change format', 'jpg', 'jpeg', 'png', 'webp'],
+              icon: Icons.swap_horiz,
+            ),
+          ],
+          onOpen: (tool) {
+            final editor = switch (tool.id) {
+              'image-compressor' => CompressorScreen(history: history),
+              'image-resizer' => ResizerScreen(history: history),
+              'image-converter' => ConverterScreen(history: history),
+              _ => null,
+            };
+            if (editor != null) {
+              Navigator.of(context)
+                  .push<void>(MaterialPageRoute(builder: (_) => editor));
+            }
+          },
+        ),
+      );
+    }
+    return SafeArea(
+      child: _ReadingColumn(
+        children: [
+          Text(
+            section.label,
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
-          _Section.tools when showCompressor => _Panel(
-            icon: Icons.photo_size_select_large_outlined,
-            title: 'Image Compressor',
-            description: 'Reduce the size of a JPEG, PNG or WebP image. Development preview.',
-            action: FilledButton(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => CompressorScreen(history: history),
+          if (section == _Section.home) ...[
+            const SizedBox(height: 8),
+            const Text('Private tools for your everyday files.'),
+          ],
+          const SizedBox(height: 20),
+          switch (section) {
+            _Section.home => _Panel(
+              icon: Icons.auto_awesome_outlined,
+              title: 'Your offline workspace',
+              description: 'Your files stay on this device unless you choose to share or export them.',
+              action: OutlinedButton(
+                onPressed: onTools,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(64, 48),
                 ),
+                child: const Text('View tools'),
               ),
-              child: const Text('Open Image Compressor'),
             ),
-          ),
-          _Section.tools => const _Panel(
-            icon: Icons.grid_view_outlined,
-            title: 'No tools released in this build',
-            description: 'Unverified tools are kept out of the catalog.',
-          ),
-          _Section.history when showCompressor => HistoryPanel(
-            history: history,
-          ),
-          _Section.history => const _Panel(
-            icon: Icons.history,
-            title: 'No exports yet',
-            description: 'Completed exports will appear here when available.',
-          ),
-          _Section.settings => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: DropdownButtonFormField<ThemeMode>(
-                    initialValue: theme,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Appearance',
-                      helperText: persistent
-                          ? null
-                          : 'Applies for this session',
+            _Section.tools => const _Panel(
+              icon: Icons.grid_view_outlined,
+              title: 'No tools released in this build',
+              description: 'Unverified tools are kept out of the catalog.',
+            ),
+            _Section.history when showReviewTools => HistoryPanel(
+              history: history,
+            ),
+            _Section.history => const _Panel(
+              icon: Icons.history,
+              title: 'No exports yet',
+              description: 'Completed exports will appear here when available.',
+            ),
+            _Section.settings => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: DropdownButtonFormField<ThemeMode>(
+                      initialValue: theme,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Appearance',
+                        helperText: persistent
+                            ? null
+                            : 'Applies for this session',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text('Use device setting'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.light,
+                          child: Text('Light'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text('Dark'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) onTheme(value);
+                      },
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: ThemeMode.system,
-                        child: Text('Use device setting'),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.light,
-                        child: Text('Light'),
-                      ),
-                      DropdownMenuItem(
-                        value: ThemeMode.dark,
-                        child: Text('Dark'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) onTheme(value);
-                    },
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              const _Panel(
-                icon: Icons.shield_outlined,
-                title: 'Privacy',
-                description:
-                    'This development build has no account, ads or '
-                    'online file processing.',
-              ),
-            ],
-          ),
-        },
-      ],
-    ),
-  );
+                const SizedBox(height: 12),
+                const _Panel(
+                  icon: Icons.shield_outlined,
+                  title: 'Privacy',
+                  description:
+                      'This development build has no account, ads or '
+                      'online file processing.',
+                ),
+              ],
+            ),
+          },
+        ],
+      ),
+    );
+  }
 }
 
 class _ReadingColumn extends StatelessWidget {
