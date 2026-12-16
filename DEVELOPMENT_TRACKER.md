@@ -128,7 +128,7 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | ID | Scenario | Depends on | Acceptance | Status |
 |---|---|---|---|---|
 | QA-01 | Fresh install in airplane mode | P02–P05 | Core app and available offline tools work | Pending |
-| QA-02 | Picker cancelled or permission denied | P02-01 | No crash; preserve prior editor state; distinguish inaccessible or cloud-only input and offer a local file | Pending |
+| QA-02 | Picker cancelled or permission denied | P02-01 | No crash; preserve prior editor state; distinguish inaccessible or cloud-only input and offer a local file | Host empty-state picker cancellation across 14 routes is covered; native picker, real permission denial/provider recovery and prior loaded work on Android remain. |
 | QA-03 | Corrupt/unsupported file | P02 + tool | Actionable error; no invalid output | Pending |
 | QA-04 | Very large image/video/PDF | P02 + tool | Bounded memory or graceful rejection | Pending |
 | QA-05 | Low disk space | P02-03 | Safe failure; originals preserved | Pending |
@@ -138,7 +138,7 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | QA-09 | Ads unavailable/consent denied | P06 | Core flow remains usable | Pending |
 | QA-10 | Rapid navigation and repeated exports | P06-02 | Frequency caps respected; no ad loops | Pending |
 | QA-11 | Reward callback absent/duplicated | P06-02 | No false or duplicate reward | Pending |
-| QA-12 | Small screen, large text, dark mode | P01 + tool | Readable controls, no overflow | Pending |
+| QA-12 | Small screen, large text, dark mode | P01 + tool | Readable controls, no overflow | Host audit: all 15 empty editor routes on 320×480 / 2× dark plus QR simulated keyboard. Actual device, TalkBack and loaded-editor state checks remain. |
 | QA-13 | Missing model/checksum failure | P08-01 | Explain availability; no fabricated AI result | Pending |
 | QA-14 | Metadata removal and privacy | P02 + T28 | Requested fields absent; no sensitive logs | Pending |
 | QA-15 | Release APK/AAB on real devices | P07 | Startup, permissions, all released tools verified | Pending |
@@ -291,3 +291,9 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 ## PRD-to-tracker source guard
 
 - Four static checks compare the tracker to the approved specification: all 13 roadmap phases, engineering coverage for each, all 56 original tool acceptance criteria and their expected phase dependencies, and a distinct row for each of the 15 QA scenarios. Missing/duplicate or incomplete rows fail. This guards the plan, not Android implementation or release status.
+
+## Narrow editor empty states (QA-02 and QA-12)
+
+- Real Tools catalog opened all 15 editors at 320×480, 2× text and dark mode in the host run with the pinned Linux PDFium capability enabled. No Flutter overflows. The 14 file tools retained reachable primary targets, did not solicit an input on arrival, and allowed retry after mocked picker cancellation.
+- QR's empty-input guard leaves the primary action reachable with a simulated keyboard and starts no job. The default, no-native-fixture run still checks both PDF empty widgets directly without pretending PDFium is registered.
+- Analyzer clean and all 326 Flutter host tests passed with both exact PDFium fixtures enabled. Added 16 host tests; no shell or editor implementation change needed for the assessed states. Real Android layout, TalkBack, OS picker and edited/result state coverage remain separate.
