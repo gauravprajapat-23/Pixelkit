@@ -4,6 +4,15 @@ Source: attached PixelKit PRD v1.0 (all 171 lines). Android-first; launch 15 too
 
 States: Verified only with recorded evidence for the exact criterion; In progress, Pending, Blocked otherwise. Device acceptance is separate from desk and host tests. Record evidence, touched files and blockers before closing a task.
 
+## Design-first launch review
+
+| ID | Work | Dependency | Acceptance | Status |
+|---|---|---|---|---|
+| PK-UX-01 | Premium Violet launch design | PixelKit PRD and P00 capability boundaries | Onboarding, Home, Tools, input, editor, processing, result, History, Settings; all 15 MVP tools and key recovery states | Design prototype ready for review; see [interactive HTML](docs/design/PixelKit-MVP-Prototype.html) and [handoff spec](docs/design/PixelKit-MVP-Design-Spec.md) |
+| PK-UX-02 | Approve direction and map to Flutter | PK-UX-01 | Confirm shared patterns, controls and 15 launch contracts before replacing the existing shell | Pending design review |
+
+**Latest sequence:** design review, then implementation and verification, then Android APK/AAB packaging at the final stage. APK work is deferred, not claimed complete. No Android source changes in this design batch.
+
 ## Phase gates
 | Phase | Scope | Dependencies | Exit gate | Status |
 |---|---|---|---|---|
