@@ -75,8 +75,17 @@ final class TestAdsSnapshot {
             (status != TestAdsStatus.unavailable ||
                 requiresPrivacy ||
                 outcome != TestAdsOutcome.unavailable)) ||
-        (available && status == TestAdsStatus.unavailable) ||
-        (status == TestAdsStatus.adReady && outcome != TestAdsOutcome.ok)) {
+        (available &&
+            (status == TestAdsStatus.unavailable ||
+                outcome == TestAdsOutcome.unavailable)) ||
+        // adReady is an earlier load receipt, not the result of this call.
+        (status == TestAdsStatus.adReady &&
+            !const {
+              TestAdsOutcome.ok,
+              TestAdsOutcome.busy,
+              TestAdsOutcome.blocked,
+              TestAdsOutcome.failed,
+            }.contains(outcome))) {
       throw const TestAdsChannelFailure(TestAdsChannelError.malformed);
     }
     return TestAdsSnapshot._(

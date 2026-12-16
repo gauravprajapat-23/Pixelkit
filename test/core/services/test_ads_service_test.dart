@@ -114,7 +114,8 @@ void main() {
         'outcome': 'madeUp',
       },
       snapshot(TestAdsStatus.ready, TestAdsOutcome.ok, available: false),
-      snapshot(TestAdsStatus.adReady, TestAdsOutcome.failed),
+      snapshot(TestAdsStatus.adReady, TestAdsOutcome.offline),
+      snapshot(TestAdsStatus.ready, TestAdsOutcome.unavailable),
       snapshot(TestAdsStatus.unavailable, TestAdsOutcome.unavailable),
     ]) {
       messenger.setMockMethodCallHandler(channel, (_) async => payload);
@@ -126,8 +127,29 @@ void main() {
     }
   });
 
+  test(
+    'retains the diagnostic receipt without allowing a repeated load',
+    () async {
+      for (final outcome in [
+        TestAdsOutcome.busy,
+        TestAdsOutcome.blocked,
+        TestAdsOutcome.failed,
+      ]) {
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => snapshot(TestAdsStatus.adReady, outcome),
+        );
+        final result = await service.loadTestAd();
+        expect(result.outcome, outcome);
+        expect(result.status, TestAdsStatus.adReady);
+        expect(result.canLoadTestAd, isFalse);
+      }
+    },
+  );
+
   test('offline/stale load receipts are not authorized and no-fill can retry explicitly', () async {
     for (final outcome in TestAdsOutcome.values) {
+      if (outcome == TestAdsOutcome.unavailable) continue;
       messenger.setMockMethodCallHandler(
         channel,
         (_) async => snapshot(TestAdsStatus.ready, outcome),
