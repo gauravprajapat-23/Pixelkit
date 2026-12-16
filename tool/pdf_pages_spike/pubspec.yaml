@@ -7,4 +7,6 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  ffi: 2.2.0
+  pdfium_dart: 0.4.4
   pdfrx_engine: 0.10.7

@@ -42,7 +42,7 @@ packages:
     source: hosted
     version: "3.0.8"
   ffi:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: ffi
       sha256: "6d7fd89431262d8f3125e81b50d3847a091d846eafcd4fdb88dd06f36d705a45"
@@ -130,7 +130,7 @@ packages:
     source: hosted
     version: "1.9.1"
   pdfium_dart:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: pdfium_dart
       sha256: b8cfc581c0267075f7052d803a46bbc05c7b3ced8537f432060366edd61679aa

@@ -37,6 +37,30 @@ def prepare(root: Path) -> None:
     (root / "damaged-xref.pdf").write_bytes(
         re.sub(rb"startxref\n\d+", b"startxref\n42", original)
     )
+    (root / "repaired-xref.pdf").write_bytes(_break_in_use_xref(original))
+    from pypdf.annotations import Text
+    from pypdf.generic import RectangleObject
+
+    extended = PdfWriter()
+    extended.append_pages_from_reader(PdfReader(a))
+    rotated = extended.pages[1]
+    rotated.mediabox = RectangleObject([-20, -15, 480, 285])
+    rotated.cropbox = RectangleObject([0, -2, 458, 261])
+    rotated.bleedbox = RectangleObject([0, 0, 440, 260])
+    rotated.trimbox = RectangleObject([8, 8, 420, 240])
+    rotated.artbox = RectangleObject([10, 10, 410, 222])
+    with (root / "extended-boxes.pdf").open("wb") as handle:
+        extended.write(handle)
+
+    interactive = PdfWriter()
+    interactive.append_pages_from_reader(PdfReader(a))
+    interactive.add_annotation(0, Text(text="synthetic annotation", rect=(10, 10, 30, 30)))
+    with (root / "interactive.pdf").open("wb") as handle:
+        interactive.write(handle)
+
+    REF.write_pdf(root / "huge-box.pdf", [("PIXELKIT HUGE", 15001, 300, 0)])
+    REF.write_pdf(root / "page-limit.pdf", [("PIXELKIT LIMIT", 300, 300, 0)] * 41)
+    _write_nested_and_image_fixtures(root)
     for user_password, name in (
         ("synthetic-user", "protected-password.pdf"),
         ("", "protected-empty-password.pdf"),
@@ -51,6 +75,60 @@ def prepare(root: Path) -> None:
     for path in (a, b):
         (root / f"{path.name}.sha256").write_text(hashlib.sha256(path.read_bytes()).hexdigest())
     print("Synthetic input fixtures prepared.")
+
+
+def _write_nested_and_image_fixtures(root: Path) -> None:
+    from io import BytesIO
+    from PIL import Image
+    from pypdf import PdfWriter
+    from pypdf.generic import (
+        DecodedStreamObject, DictionaryObject, EncodedStreamObject, NameObject,
+        NumberObject, RectangleObject,
+    )
+
+    def name(value):
+        return NameObject(value)
+
+    def resources(obj):
+        return DictionaryObject({name("/XObject"): DictionaryObject({name("/PX"): obj})})
+
+    def page_with_reference(writer, obj, filename):
+        page = writer.add_blank_page(300, 300)
+        page[name("/Resources")] = resources(obj)
+        commands = DecodedStreamObject()
+        commands.set_data(b"q 80 0 0 80 35 35 cm /PX Do Q")
+        page[name("/Contents")] = writer._add_object(commands)
+        with (root / filename).open("wb") as handle:
+            writer.write(handle)
+
+    nested = PdfWriter()
+    child = None
+    for _ in range(19):
+        form = DecodedStreamObject()
+        form[name("/Type")] = name("/XObject")
+        form[name("/Subtype")] = name("/Form")
+        form[name("/BBox")] = RectangleObject([0, 0, 100, 100])
+        if child is None:
+            form.set_data(b"0 0.4 0.9 rg 10 10 20 20 re f")
+        else:
+            form[name("/Resources")] = resources(child)
+            form.set_data(b"/PX Do")
+        child = nested._add_object(form)
+    page_with_reference(nested, child, "nested-form-limit.pdf")
+
+    image_pdf = PdfWriter()
+    image = EncodedStreamObject()
+    image[name("/Type")] = name("/XObject")
+    image[name("/Subtype")] = name("/Image")
+    image[name("/Width")] = NumberObject(17000)
+    image[name("/Height")] = NumberObject(1)
+    image[name("/ColorSpace")] = name("/DeviceRGB")
+    image[name("/BitsPerComponent")] = NumberObject(8)
+    image[name("/Filter")] = name("/DCTDecode")
+    jpeg = BytesIO()
+    Image.new("RGB", (17000, 1), (10, 120, 230)).save(jpeg, "JPEG")
+    image._data = jpeg.getvalue()  # already encoded; preserve the synthetic DCT stream
+    page_with_reference(image_pdf, image_pdf._add_object(image), "image-edge-limit.pdf")
 
 
 def verify(root: Path) -> None:
@@ -88,12 +166,7 @@ def verify(root: Path) -> None:
     print("PASS independent SHA-256 check on original synthetic input bytes")
 
 
-def repair_check(root: Path) -> None:
-    """Isolated experiment proving a release-blocking repair case."""
-    import ctypes
-    import os
-
-    original = (root / "before-a.pdf").read_bytes()
+def _break_in_use_xref(original: bytes) -> bytes:
     xref = original.index(b"xref\n")
     broken = original[:xref] + re.sub(
         rb"^\d{10} 00000 n ",
@@ -103,6 +176,33 @@ def repair_check(root: Path) -> None:
         flags=re.M,
     )
     require(broken != original, "Expected damaged in-use xref entry")
+    return broken
+
+
+def verify_extended(root: Path) -> None:
+    source = root / "extended-boxes.pdf"
+    output = root / "geometry-strict.pdf"
+    before = REF.execute("pdfinfo", "-box", "-f", "2", "-l", "2", source).decode()
+    after = REF.execute("pdfinfo", "-box", "-f", "1", "-l", "1", output).decode()
+    before_text = REF.execute("pdftotext", "-f", "2", "-l", "2", source, "-")
+    after_text = REF.execute("pdftotext", "-f", "1", "-l", "1", output, "-")
+    require(before_text == after_text and b"PIXELKIT" in after_text, "Content changed")
+    for key in ("size", "rot", "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"):
+        pattern = rf"^Page +\d+ +{key}:\s*(.*)$"
+        original = re.search(pattern, before, re.M)
+        copied = re.search(pattern, after, re.M)
+        require(original is not None and copied is not None and original.group(1) == copied.group(1),
+                f"Strict imported page changed {key}")
+    print("PASS independent Poppler: shifted Media/Crop/Bleed/Trim/Art boxes, page rotation and text preserved")
+
+
+def repair_check(root: Path) -> None:
+    """Isolated experiment proving a release-blocking repair case."""
+    import ctypes
+    import os
+
+    original = (root / "before-a.pdf").read_bytes()
+    broken = _break_in_use_xref(original)
     library = ctypes.CDLL(os.environ["PDFIUM_PATH"])
     library.FPDF_LoadMemDocument64.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p)
     library.FPDF_LoadMemDocument64.restype = ctypes.c_void_p
@@ -126,7 +226,7 @@ def repair_check(root: Path) -> None:
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("action", choices=("prepare", "verify", "repair-check"))
+    args.add_argument("action", choices=("prepare", "verify", "verify-extended", "repair-check"))
     args.add_argument("directory", type=Path)
     supplied = args.parse_args()
-    {"prepare": prepare, "verify": verify, "repair-check": repair_check}[supplied.action](supplied.directory)
+    {"prepare": prepare, "verify": verify, "verify-extended": verify_extended, "repair-check": repair_check}[supplied.action](supplied.directory)
