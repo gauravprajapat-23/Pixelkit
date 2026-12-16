@@ -1298,6 +1298,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     controller: control,
     enabled: !_busy,
     keyboardType: TextInputType.number,
+    textInputAction: axis == ResizeAxis.width
+        ? TextInputAction.next
+        : TextInputAction.done,
     inputFormatters: [
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(5),

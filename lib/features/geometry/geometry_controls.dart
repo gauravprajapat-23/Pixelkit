@@ -125,20 +125,25 @@ class _CropControlsState extends State<CropControls> {
     _apply(GeometryCrop(x: x, y: y, width: w, height: h), sync: false);
   }
 
-  void _begin(DragStartDetails details, Size area) {
-    final box = _scaledRect(area);
-    final position = details.localPosition;
-    if (!(box.inflate(18).contains(position))) return;
-    _resize = (position - box.bottomRight).distance <= 32;
-    _start = position;
+  void _begin(DragStartDetails details, Rect touchArea, Rect frame) {
+    final imagePosition = details.localPosition + touchArea.topLeft;
+    _resize = (imagePosition - frame.bottomRight).distance <= 32;
+    _start = details.globalPosition;
     _base = _crop;
+  }
+
+  void _endDrag() {
+    _start = null;
+    _base = null;
   }
 
   void _drag(DragUpdateDetails details, Size area) {
     final start = _start;
     final base = _base;
     if (start == null || base == null) return;
-    final change = details.localPosition - start;
+    // A move can reposition the gesture overlay during the same drag. Global
+    // coordinates keep the two-axis delta stable while it moves.
+    final change = details.globalPosition - start;
     final dx = (change.dx * _width / area.width).round();
     final dy = (change.dy * _height / area.height).round();
     if (!_resize) {
@@ -201,34 +206,43 @@ class _CropControlsState extends State<CropControls> {
               290 / _height,
             );
             final area = Size(_width * scale, _height * scale);
+            final frame = _scaledRect(area);
+            final touchArea = frame.inflate(18).intersect(Offset.zero & area);
             return Center(
               child: SizedBox.fromSize(
+                key: const ValueKey('crop-gesture-region'),
                 size: area,
-                child: GestureDetector(
-                  key: const ValueKey('crop-gesture-region'),
-                  dragStartBehavior: DragStartBehavior.down,
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: widget.enabled ? (d) => _begin(d, area) : null,
-                  onPanUpdate: widget.enabled ? (d) => _drag(d, area) : null,
-                  onPanEnd: (_) {
-                    _start = null;
-                    _base = null;
-                  },
-                  onPanCancel: () {
-                    _start = null;
-                    _base = null;
-                  },
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.memory(
-                        widget.preview.pngBytes,
-                        fit: BoxFit.fill,
-                        semanticLabel: 'Original image with crop selection',
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.memory(
+                      widget.preview.pngBytes,
+                      fit: BoxFit.fill,
+                      semanticLabel: 'Original image with crop selection',
+                    ),
+                    CustomPaint(painter: _CropGuide(frame)),
+                    if (widget.enabled)
+                      Positioned.fromRect(
+                        rect: touchArea,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          excludeFromSemantics: true,
+                          dragStartBehavior: DragStartBehavior.down,
+                          // Match the page's vertical-drag threshold inside
+                          // the frame; blank margins still scroll normally.
+                          onVerticalDragStart: (d) =>
+                              _begin(d, touchArea, frame),
+                          onVerticalDragUpdate: (d) => _drag(d, area),
+                          onVerticalDragEnd: (_) => _endDrag(),
+                          onVerticalDragCancel: _endDrag,
+                          onHorizontalDragStart: (d) =>
+                              _begin(d, touchArea, frame),
+                          onHorizontalDragUpdate: (d) => _drag(d, area),
+                          onHorizontalDragEnd: (_) => _endDrag(),
+                          onHorizontalDragCancel: _endDrag,
+                        ),
                       ),
-                      CustomPaint(painter: _CropGuide(_scaledRect(area))),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             );
@@ -236,7 +250,8 @@ class _CropControlsState extends State<CropControls> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Drag to move the frame. Drag the lower-right handle to resize, or enter exact bounds.',
+          'Drag the frame to move it or its lower-right handle to resize. '
+          'Swipe outside the frame to scroll, or enter exact bounds below.',
         ),
         const SizedBox(height: 8),
         Wrap(

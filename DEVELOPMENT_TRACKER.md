@@ -138,7 +138,7 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | QA-09 | Ads unavailable/consent denied | P06 | Core flow remains usable | Pending |
 | QA-10 | Rapid navigation and repeated exports | P06-02 | Frequency caps respected; no ad loops | Pending |
 | QA-11 | Reward callback absent/duplicated | P06-02 | No false or duplicate reward | Pending |
-| QA-12 | Small screen, large text, dark mode | P01 + tool | Readable controls, no overflow | Host audit: all 15 empty editor routes on 320×480 / 2× dark plus QR simulated keyboard. Actual device, TalkBack and loaded-editor state checks remain. |
+| QA-12 | Small screen, large text, dark mode | P01 + tool | Readable controls, no overflow | Host audit: all 15 empty editor routes on 320×480 / 2× dark plus QR simulated keyboard. Loaded Resizer/Crop/Watermark/QR 2× dark flows now tested; Android/TalkBack and other loaded states remain. |
 | QA-13 | Missing model/checksum failure | P08-01 | Explain availability; no fabricated AI result | Pending |
 | QA-14 | Metadata removal and privacy | P02 + T28 | Requested fields absent; no sensitive logs | Pending |
 | QA-15 | Release APK/AAB on real devices | P07 | Startup, permissions, all released tools verified | Pending |
@@ -302,3 +302,9 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 
 - [Offline compression benchmark](tool/android_review/COMPRESSION_BENCHMARK.md) generates a fixed, varied 4000×3000 synthetic JPEG outside the repo and runs the actual isolated T01 engine at quality 80. The integration replay recorded 1 warmup and 5 measured samples: engine minimum/median/maximum 2.355/2.416/2.441 s, worker wall median 2.439 s. The output reopened as the same 4000×3000 JPEG at 4,813,983 bytes from 10,842,976 bytes, 55.6% smaller, with unchanged source SHA and zero invariant failures.
 - A separate host trial at a 512 KiB target met the limit using quality 1 (342,684 bytes); this is not a visual-quality claim. A truncated input returned typed `corruptInput` without output. All durations are desktop Dart host evidence, not proof of Android <5 s, startup latency, UI responsiveness or device memory. The benchmark and docs are committed, not images/reports. No APK, CI or ads.
+
+## Narrow loaded editor keyboard and crop fixes (QA-12)
+
+- Resizer Width now offers IME **Next** to Height, and Height offers Done. At 320×480 / 2× dark, tested both directions of aspect locking and an actual decoded resized PNG.
+- Crop capture is scoped to the frame and nearby handle. Vertical target drags move the frame without moving the page; drags in the gutter still scroll. Tested diagonal corner resize, exact fields and exported PNG pixels.
+- Loaded host regressions also exercised real Watermark JPEG preview/result, verified local save plus sharing through mocked Android ports, and QR generation/editor result actions. Ten focused checks passed, including four new loaded-route tests. Analyzer clean and all 330 Flutter host tests passed with pinned Linux PDFium enabled. No claim about physical touch, keyboard or TalkBack; Android package/device acceptance still pending.
