@@ -9,6 +9,7 @@ import '../features/catalog/tool_catalog.dart';
 import '../features/compressor/compressor_screen.dart';
 import '../features/converter/converter_screen.dart';
 import '../features/resizer/resizer_screen.dart';
+import '../features/settings/settings_info.dart';
 import '../features/history/history_panel.dart';
 import '../features/ocr/ocr_screen.dart';
 import '../features/video/video_editor_screen.dart';
@@ -465,13 +466,7 @@ class _Page extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const _Panel(
-                  icon: Icons.shield_outlined,
-                  title: 'Privacy',
-                  description:
-                      'This development build has no account, ads or '
-                      'online file processing.',
-                ),
+                SettingsInfo(hasOcr: native.ocr),
               ],
             ),
           },
