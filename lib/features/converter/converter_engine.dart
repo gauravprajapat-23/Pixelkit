@@ -217,6 +217,22 @@ img.Image _ontoWhite(img.Image image) {
   return rgb;
 }
 
+/// Worker-only validated decode for pipeline inputs or secondary overlays.
+({img.Image image, CompressionFormat format, bool hasProfile})
+decodeCheckedRaster(Uint8List input) {
+  if (input.lengthInBytes > compressorMaxInputBytes) {
+    _fail(ConversionError.inputTooLarge);
+  }
+  final format = _format(input);
+  final declaredProfile = _inspectBytes(input, format);
+  final image = _decode(input, format);
+  return (
+    image: image,
+    format: format,
+    hasProfile: declaredProfile || image.iccProfile != null,
+  );
+}
+
 // Keep input and transformed rasters scoped away from the verification decode.
 ({
   Uint8List bytes,
@@ -233,13 +249,12 @@ _prepare(
   ConversionOptions Function(CompressionFormat) optionsFor,
   img.Image Function(img.Image) transform,
 ) {
-  final source = _format(input);
+  final decoded = decodeCheckedRaster(input);
+  final source = decoded.format;
   final options = optionsFor(source);
   _validateOptions(options);
-  final declaredProfile = _inspectBytes(input, source);
-  var image = _decode(input, source);
-  final profile = declaredProfile || image.iccProfile != null;
-  image = transform(image);
+  final profile = decoded.hasProfile;
+  var image = transform(decoded.image);
   if (image.numFrames != 1) _fail(ConversionError.unsupportedImage);
   final width = image.width;
   final height = image.height;

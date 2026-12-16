@@ -112,6 +112,24 @@ void main() {
     await tester.tap(find.text('Rotate & Flip'));
     await tester.pumpAndSettle();
     expect(find.text('Rotate or mirror your photo'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'stamp');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Watermark'));
+    await tester.tap(find.text('Watermark'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a text or photo watermark'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'mono');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Photo Filters'));
+    await tester.tap(find.text('Photo Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adjust the look of your photo'), findsOneWidget);
   });
 
   testWidgets('wide devices get a navigation rail and theme selection works', (

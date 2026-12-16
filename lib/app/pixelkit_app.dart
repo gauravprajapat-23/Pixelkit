@@ -10,6 +10,8 @@ import '../features/converter/converter_screen.dart';
 import '../features/resizer/resizer_screen.dart';
 import '../features/history/history_panel.dart';
 import '../features/geometry/crop_screen.dart';
+import '../features/watermark/watermark_screen.dart';
+import '../features/filters/filter_screen.dart';
 import '../features/geometry/rotate_screen.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
@@ -230,6 +232,20 @@ class _Page extends StatelessWidget {
       aliases: ['rotate', 'flip', 'mirror', 'orientation'],
       icon: Icons.rotate_right,
     ),
+    CatalogTool(
+      id: 'watermark',
+      label: 'Watermark',
+      category: CatalogCategory.photo,
+      aliases: ['logo', 'text', 'stamp', 'opacity'],
+      icon: Icons.branding_watermark_outlined,
+    ),
+    CatalogTool(
+      id: 'photo-filters',
+      label: 'Photo Filters',
+      category: CatalogCategory.photo,
+      aliases: ['warm', 'cool', 'mono', 'black and white'],
+      icon: Icons.tune,
+    ),
   ];
   static const _recents = SharedPreferencesCatalogRecents();
 
@@ -240,6 +256,8 @@ class _Page extends StatelessWidget {
       'image-converter' => ConverterScreen(history: history),
       'crop-photo' => CropScreen(history: history),
       'rotate-flip' => RotateScreen(history: history),
+      'watermark' => WatermarkScreen(history: history),
+      'photo-filters' => FilterScreen(history: history),
       _ => null,
     };
     if (editor == null) return;

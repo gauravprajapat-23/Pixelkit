@@ -11,9 +11,12 @@ import '../../core/jobs/job_scheduler.dart';
 import '../../core/history/app_export_history.dart';
 import '../compressor/compressor_engine.dart';
 import '../converter/converter_engine.dart';
+import '../filters/filter_engine.dart';
 import '../geometry/geometry_controls.dart';
 import '../geometry/geometry_engine.dart';
 import '../resizer/resize_engine.dart';
+import '../watermark/watermark_engine.dart';
+import '../watermark/watermark_text.dart';
 
 enum PhotoTool {
   compressor(
@@ -60,6 +63,24 @@ enum PhotoTool {
     'Adjustment',
     'rotated',
     'rotate-flip',
+  ),
+  watermark(
+    'Watermark',
+    'Add a text or photo watermark',
+    'Apply watermark',
+    'Cancel watermark',
+    'Watermark',
+    'watermarked',
+    'watermark',
+  ),
+  filter(
+    'Photo Filters',
+    'Adjust the look of your photo',
+    'Apply filter',
+    'Cancel filter',
+    'Filter',
+    'filtered',
+    'photo-filters',
   );
 
   const PhotoTool(
@@ -103,6 +124,11 @@ typedef _PhotoMetrics = ({
   bool colorProfileRemoved,
   bool flattenedTransparency,
   bool? targetMet,
+});
+typedef _WatermarkWork = ({
+  WatermarkOptions options,
+  String? overlayPath,
+  Uint8List? textPng,
 });
 typedef _Outcome = ({_PhotoMetrics result, StagedExport stage});
 typedef _EncodedPhoto = ({_PhotoMetrics metrics, Uint8List bytes});
@@ -163,6 +189,42 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
           ),
         );
       }
+      if (options is FilterSettings) {
+        final filtered = filterPhoto(bytes, options);
+        return (
+          bytes: filtered.bytes,
+          metrics: (
+            width: filtered.width,
+            height: filtered.height,
+            originalBytes: filtered.originalBytes,
+            outputBytes: filtered.outputBytes,
+            mimeType: filtered.mimeType,
+            extension: filtered.extension,
+            colorProfileRemoved: filtered.colorProfileRemoved,
+            flattenedTransparency: false,
+            targetMet: null,
+          ),
+        );
+      }
+      if (options is _WatermarkWork) {
+        final logo =
+            options.textPng ?? await File(options.overlayPath!).readAsBytes();
+        final marked = watermarkImage(bytes, logo, options.options);
+        return (
+          bytes: marked.bytes,
+          metrics: (
+            width: marked.width,
+            height: marked.height,
+            originalBytes: marked.originalBytes,
+            outputBytes: marked.outputBytes,
+            mimeType: marked.mimeType,
+            extension: marked.extension,
+            colorProfileRemoved: marked.colorProfileRemoved,
+            flattenedTransparency: false,
+            targetMet: null,
+          ),
+        );
+      }
       final compressed = compressImage(bytes, options as CompressionOptions);
       return (
         bytes: compressed.bytes,
@@ -186,6 +248,26 @@ Future<ResizeDimensions> _inspectInWorker(String path) =>
 Future<GeometryPreview> _geometryInWorker(String path) =>
     Isolate.run(() async => geometryPreview(await File(path).readAsBytes()));
 
+Future<GeometryPreview> _initialFilterThumb(String path) =>
+    Isolate.run(() async {
+      final initial = previewPhotoFilter(
+        await File(path).readAsBytes(),
+        const FilterSettings(filter: PhotoFilter.original),
+      );
+      return GeometryPreview(
+        sourceWidth: initial.sourceWidth,
+        sourceHeight: initial.sourceHeight,
+        width: initial.width,
+        height: initial.height,
+        pngBytes: initial.originalPngBytes,
+      );
+    });
+
+Future<Uint8List> _filterThumb(Uint8List thumb, FilterSettings settings) =>
+    Isolate.run(() => previewPhotoFilter(thumb, settings).filteredPngBytes);
+
+enum _WatermarkMode { text, photo }
+
 class _PhotoEditorState extends State<PhotoEditorScreen> {
   final _scheduler = JobScheduler(maxQueued: 0);
   final _target = TextEditingController();
@@ -199,6 +281,23 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   bool get _cropping => widget.tool == PhotoTool.crop;
   bool get _rotating => widget.tool == PhotoTool.rotate;
   bool get _geometry => _cropping || _rotating;
+  bool get _filtering => widget.tool == PhotoTool.filter;
+  bool get _watermarking => widget.tool == PhotoTool.watermark;
+  PhotoFilter _filter = PhotoFilter.original;
+  int _intensity = 100;
+  bool _showBefore = false;
+  Timer? _filterTimer;
+  int _filterRevision = 0;
+  bool _filterRunning = false;
+  bool _filterQueued = false;
+  bool _filterUpdating = false;
+  Uint8List? _filterPreview;
+  final _watermarkText = TextEditingController();
+  ImportedImage? _overlay;
+  _WatermarkMode _watermarkMode = _WatermarkMode.text;
+  WatermarkPosition _position = WatermarkPosition.bottomRight;
+  double _opacity = .75;
+  double _watermarkScale = .30;
   GeometryPreview? _geometryPreview;
   GeometryCrop? _crop;
   GeometryRotation _rotation = const GeometryRotation(quarterTurns: 0);
@@ -239,9 +338,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   @override
   void dispose() {
     final image = _image;
+    final overlay = _overlay;
     final result = _result;
     final job = _job;
     if (_picking) unawaited(_ignore(widget.input.cancel()));
+    _filterTimer?.cancel();
+    _watermarkText.dispose();
     _target.dispose();
     _width.dispose();
     _height.dispose();
@@ -249,6 +351,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     unawaited(() async {
       await _scheduler.close();
       if (image != null) await _releaseInput(image);
+      if (overlay != null) await _releaseInput(overlay);
       if (result != null && !_saving) await _releaseOutput(result.stage);
       if (job != null) {
         final end = await job.result;
@@ -281,10 +384,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       }
       ResizeDimensions? dimensions;
       GeometryPreview? preview;
-      if (_resizing || _geometry) {
+      if (_resizing || _geometry || _filtering) {
         try {
-          if (_geometry) {
-            preview = await _geometryInWorker(image.path);
+          if (_geometry || _filtering) {
+            preview = _filtering
+                ? await _initialFilterThumb(image.path)
+                : await _geometryInWorker(image.path);
             dimensions = (
               width: preview.sourceWidth,
               height: preview.sourceHeight,
@@ -331,8 +436,108 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     }
   }
 
+  Future<void> _pickOverlay({bool local = false}) async {
+    if (_busy) return;
+    setState(() {
+      _picking = true;
+      _problem = null;
+      _localOption = false;
+      _overlayLocal = false;
+    });
+    try {
+      final next = await widget.input.pickImage(localOnly: local);
+      if (next == null) return;
+      if (!mounted) {
+        await _releaseInput(next);
+        return;
+      }
+      final previous = _overlay;
+      setState(() => _overlay = next);
+      if (previous != null) await _releaseInput(previous);
+    } on FileInputFailure catch (failure) {
+      if (mounted) {
+        setState(() {
+          _problem = failure.message;
+          _overlayLocal = failure.canChooseLocal;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  bool _overlayLocal = false;
+
+  void _scheduleFilterPreview() {
+    final preview = _geometryPreview;
+    _filterTimer?.cancel();
+    ++_filterRevision;
+    if (preview == null || _filter == PhotoFilter.original || _intensity == 0) {
+      setState(() {
+        _filterUpdating = false;
+        _filterQueued = false;
+        _filterPreview = preview?.pngBytes;
+      });
+      return;
+    }
+    setState(() => _filterUpdating = true);
+    _filterTimer = Timer(
+      const Duration(milliseconds: 170),
+      _refreshFilterPreview,
+    );
+  }
+
+  Future<void> _refreshFilterPreview() async {
+    final preview = _geometryPreview;
+    if (!mounted || preview == null || !_filterUpdating) return;
+    if (_filterRunning) {
+      _filterQueued = true;
+      return;
+    }
+    _filterRunning = true;
+    _filterQueued = false;
+    final revision = _filterRevision;
+    final settings = FilterSettings(filter: _filter, intensity: _intensity);
+    try {
+      final rendered = await _filterThumb(preview.pngBytes, settings);
+      if (mounted && revision == _filterRevision) {
+        setState(() {
+          _filterPreview = rendered;
+          _filterUpdating = false;
+        });
+      }
+    } on Object {
+      if (mounted && revision == _filterRevision) {
+        setState(() {
+          _filterPreview = null;
+          _filterUpdating = false;
+        });
+      }
+    } finally {
+      _filterRunning = false;
+      if (mounted && _filterQueued) {
+        _filterQueued = false;
+        unawaited(_refreshFilterPreview());
+      }
+    }
+  }
+
   void _resetControls() {
     _geometryRevision++;
+    ++_filterRevision;
+    _filterTimer?.cancel();
+    _filterQueued = false;
+    _filterUpdating = false;
+    _filter = PhotoFilter.original;
+    _intensity = 100;
+    _showBefore = false;
+    _filterPreview = _filtering ? _geometryPreview?.pngBytes : null;
+    _watermarkMode = _WatermarkMode.text;
+    _watermarkText.clear();
+    _position = WatermarkPosition.bottomRight;
+    _opacity = .75;
+    _watermarkScale = .30;
+    _overlayLocal = false;
     _rotation = const GeometryRotation(quarterTurns: 0);
     final preview = _geometryPreview;
     _crop = preview == null
@@ -408,6 +613,32 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       options = crop;
     } else if (_rotating) {
       options = _rotation;
+    } else if (_filtering) {
+      options = FilterSettings(filter: _filter, intensity: _intensity);
+    } else if (_watermarking) {
+      final watermark = WatermarkOptions(
+        position: _position,
+        opacity: _opacity,
+        widthFraction: _watermarkScale,
+      );
+      final direction = Directionality.of(context);
+      final logo = _overlay;
+      if (_watermarkMode == _WatermarkMode.photo) {
+        if (logo == null) {
+          setState(() => _problem = 'Choose a photo watermark first.');
+          return;
+        }
+        options = (options: watermark, overlayPath: logo.path, textPng: null);
+      } else {
+        final text = _watermarkText.text;
+        if (text.trim().isEmpty) {
+          setState(() => _problem = 'Enter a short text watermark first.');
+          return;
+        }
+        // Only the platform glyph raster is prepared on the UI isolate.
+        // Full photo decoding, compositing and verification stay in a worker.
+        options = (options: watermark, text: text, direction: direction);
+      }
     } else if (_converting) {
       options = ConversionOptions(
         format: _format,
@@ -437,7 +668,19 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       }
       final _EncodedPhoto result;
       try {
-        result = await _photoWorker(path, options);
+        final Object workerOptions;
+        if (options case (
+          options: final WatermarkOptions mark,
+          text: final String label,
+          direction: final TextDirection direction,
+        )) {
+          final raster = await renderWatermarkText(label, direction: direction);
+          context.checkpoint();
+          workerOptions = (options: mark, overlayPath: null, textPng: raster);
+        } else {
+          workerOptions = options;
+        }
+        result = await _photoWorker(path, workerOptions);
       } on CompressionException catch (error) {
         throw JobException(switch (error.code) {
           CompressionError.unsupportedFormat ||
@@ -472,6 +715,10 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
             JobFailureCode.verificationFailed,
           _ => JobFailureCode.invalidInput,
         });
+      } on WatermarkTextException {
+        throw const JobException(JobFailureCode.invalidInput);
+      } on WatermarkException {
+        throw const JobException(JobFailureCode.invalidInput);
       }
       context.checkpoint();
       final stage = await store.allocate();
@@ -512,7 +759,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
               'Choose a still JPEG, standard PNG or WebP image.',
             JobFailureCode.consentRequired => 'This image is transparent. Allow a white background or choose PNG or WebP.',
             JobFailureCode.invalidInput =>
-              'This image could not be processed. Try a smaller file.',
+              _watermarking
+                  ? 'Use a readable photo watermark or shorten the text to two lines.'
+                  : 'This image could not be processed. Try a smaller file.',
             _ => 'Could not create an output. Check free space or try a different image.',
           };
       }
@@ -610,6 +859,191 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   static String _size(int bytes) =>
       bytes < 1024 ? '$bytes B' : '${(bytes / 1024).toStringAsFixed(1)} KB';
 
+  Widget _buildFilterControls() {
+    final preview = _geometryPreview;
+    final image = _showBefore ? preview?.pngBytes : _filterPreview;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (image != null && (_showBefore || !_filterUpdating))
+          SizedBox(
+            height: 190,
+            child: Image.memory(
+              image,
+              fit: BoxFit.contain,
+              semanticLabel: _showBefore ? 'Before filter' : 'Filter preview',
+            ),
+          )
+        else if (_filterUpdating)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: LinearProgressIndicator(
+              semanticsLabel: 'Updating filter preview',
+            ),
+          )
+        else
+          const Text(
+            'The preview could not be prepared. Apply the filter to check the result.',
+          ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Show original'),
+          value: _showBefore,
+          onChanged: _busy ? null : (v) => setState(() => _showBefore = v),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final filter in PhotoFilter.values)
+              ChoiceChip(
+                selected: _filter == filter,
+                label: Text(
+                  '${filter.name[0].toUpperCase()}${filter.name.substring(1)}',
+                ),
+                onSelected: _busy
+                    ? null
+                    : (_) {
+                        setState(() {
+                          _filter = filter;
+                          _showBefore = false;
+                        });
+                        _scheduleFilterPreview();
+                      },
+              ),
+          ],
+        ),
+        Text('Intensity: $_intensity%'),
+        Slider(
+          min: 0,
+          max: 100,
+          divisions: 100,
+          value: _intensity.toDouble(),
+          label: '$_intensity%',
+          onChanged: _busy || _filter == PhotoFilter.original
+              ? null
+              : (v) {
+                  setState(() {
+                    _intensity = v.round();
+                    _showBefore = false;
+                  });
+                  _scheduleFilterPreview();
+                },
+          semanticFormatterCallback: (value) =>
+              'Intensity ${value.round()} percent',
+        ),
+      ],
+    );
+  }
+
+  static String _positionLabel(WatermarkPosition value) {
+    final name = value.name.replaceAllMapped(
+      RegExp(r'[A-Z]'),
+      (m) => ' ${m[0]!.toLowerCase()}',
+    );
+    return '${name[0].toUpperCase()}${name.substring(1)}';
+  }
+
+  Widget _buildWatermarkControls() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Watermark type'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ChoiceChip(
+            selected: _watermarkMode == _WatermarkMode.text,
+            label: const Text('Text watermark'),
+            onSelected: _busy
+                ? null
+                : (_) => setState(() {
+                    _watermarkMode = _WatermarkMode.text;
+                    _problem = null;
+                  }),
+          ),
+          ChoiceChip(
+            selected: _watermarkMode == _WatermarkMode.photo,
+            label: const Text('Photo watermark'),
+            onSelected: _busy
+                ? null
+                : (_) => setState(() {
+                    _watermarkMode = _WatermarkMode.photo;
+                    _problem = null;
+                  }),
+          ),
+        ],
+      ),
+      if (_watermarkMode == _WatermarkMode.text)
+        TextField(
+          controller: _watermarkText,
+          enabled: !_busy,
+          maxLength: 120,
+          maxLines: 2,
+          decoration: const InputDecoration(labelText: 'Watermark text'),
+        )
+      else ...[
+        OutlinedButton(
+          onPressed: _busy ? null : _pickOverlay,
+          child: Text(
+            _overlay == null
+                ? 'Choose watermark photo'
+                : 'Change watermark photo',
+          ),
+        ),
+        if (_overlayLocal)
+          TextButton(
+            onPressed: _busy ? null : () => _pickOverlay(local: true),
+            child: const Text('Choose a local watermark file'),
+          ),
+        if (_overlay case final overlay?)
+          Text(
+            overlay.displayName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+      const SizedBox(height: 8),
+      const Text('Position'),
+      DropdownButton<WatermarkPosition>(
+        value: _position,
+        isExpanded: true,
+        items: [
+          for (final p in WatermarkPosition.values)
+            DropdownMenuItem(value: p, child: Text(_positionLabel(p))),
+        ],
+        onChanged: _busy
+            ? null
+            : (p) {
+                if (p != null) setState(() => _position = p);
+              },
+      ),
+      Text('Opacity: ${(_opacity * 100).round()}%'),
+      Slider(
+        min: .05,
+        max: 1,
+        divisions: 95,
+        value: _opacity,
+        onChanged: _busy ? null : (v) => setState(() => _opacity = v),
+        semanticFormatterCallback: (v) =>
+            'Opacity ${(v * 100).round()} percent',
+      ),
+      Text('Size: ${(_watermarkScale * 100).round()}% of image width'),
+      Slider(
+        min: .10,
+        max: .75,
+        divisions: 65,
+        value: _watermarkScale,
+        onChanged: _busy ? null : (v) => setState(() => _watermarkScale = v),
+        semanticFormatterCallback: (v) =>
+            'Watermark size ${(v * 100).round()} percent',
+      ),
+      const Text(
+        'Apply to preview the watermark. Your original stays unchanged.',
+      ),
+    ],
+  );
+
   Widget _qualityControl() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -689,7 +1123,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     'Original dimensions · ${source.width} × ${source.height} px',
                   ),
                 const SizedBox(height: 8),
-                if (!_geometry)
+                if (_filtering)
+                  _buildFilterControls()
+                else if (!_geometry)
                   _ImagePreview(path: image.path, label: 'Original image')
                 else if (_geometryPreview case final preview?)
                   if (_cropping)
@@ -713,7 +1149,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                       }),
                     ),
                 const SizedBox(height: 16),
-                if (_resizing) ...[
+                if (_watermarking)
+                  _buildWatermarkControls()
+                else if (_resizing) ...[
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Lock aspect ratio'),
@@ -780,7 +1218,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                             }),
                     ),
                   if (_format != CompressionFormat.png) _qualityControl(),
-                ] else if (!_geometry) ...[
+                ] else if (!_geometry && !_filtering) ...[
                   if (png)
                     const Text(
                       'PNG is compressed without changing image quality.',
@@ -864,6 +1302,8 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     PhotoTool.converter => 'Converted image',
                     PhotoTool.crop => 'Cropped image',
                     PhotoTool.rotate => 'Transformed image',
+                    PhotoTool.watermark => 'Watermarked image',
+                    PhotoTool.filter => 'Filtered image',
                   },
                 ),
                 const SizedBox(height: 12),

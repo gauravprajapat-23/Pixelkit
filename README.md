@@ -29,9 +29,9 @@ python verify_qr.py /tmp/pixelkit-photo-output
 
 The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR decoding uses Pillow and Linux libzbar. These are development oracles only and are not bundled with Android. Do not enable GitHub Actions, deploy or publish from this branch without authorization.
 
-## First tool review
+## Photo tool review
 
-Image Compressor, Image Resizer, Image Converter, Crop Photo and Rotate & Flip are available only in a debug session with the
+Image Compressor, Image Resizer, Image Converter, Crop Photo, Rotate & Flip, Watermark and Photo Filters are available only in a debug session with the
 `PIXELKIT_TOOL_PREVIEW=true` Dart define. They process real JPEG, PNG and WebP
 files locally, use Android's picker, verify the written SAF destination or API 29+ gallery output
 before saying Saved, and hand shares to Android's chooser. Opening the chooser
