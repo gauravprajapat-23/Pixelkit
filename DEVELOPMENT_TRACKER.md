@@ -132,8 +132,8 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | QA-03 | Corrupt/unsupported file | P02 + tool | Actionable error; no invalid output | Pending |
 | QA-04 | Very large image/video/PDF | P02 + tool | Bounded memory or graceful rejection | Pending |
 | QA-05 | Low disk space | P02-03 | Safe failure; originals preserved | Pending |
-| QA-06 | Cancel job or kill process | P02-02/03 | No false success; clean app temp and attempt cleanup of only the new destination; surface unverified cleanup | Host-tested Images to PDF cancellation notice, one accepted request, and no staging from late worker success. Cooperative cancellation/device latency and process-death cleanup still pending. |
-| QA-07 | Rotate device/background app | P01/02 | Stable editor state or documented recovery | Pending |
+| QA-06 | Cancel job or kill process | P02-02/03 | No false success; clean app temp and attempt cleanup of only the new destination; surface unverified cleanup | Host-tested Images to PDF cancellation and Resizer late picker/allocation teardown: late owned temp files released once, no success/History on cancellation. Cooperative cancellation/device latency and process-death cleanup remain pending. |
+| QA-07 | Rotate device/background app | P01/02 | Stable editor state or documented recovery | Real Resizer input/verified PNG retained through host portrait-wide-portrait reflow and simulated pause/resume. Android activity restoration/process death remain pending. |
 | QA-08 | Export/share and reopen | P02-03 + tool | API 26/28 SAF and API 29+ MediaStore; valid read-back, actual URI/display name with duplicates, revoked grant, write failure after create, no duplicate history, share does not imply save | Pending |
 | QA-09 | Ads unavailable/consent denied | P06 | Core flow remains usable | Pending |
 | QA-10 | Rapid navigation and repeated exports | P06-02 | Frequency caps respected; no ad loops | Pending |
@@ -308,3 +308,9 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 - Resizer Width now offers IME **Next** to Height, and Height offers Done. At 320×480 / 2× dark, tested both directions of aspect locking and an actual decoded resized PNG.
 - Crop capture is scoped to the frame and nearby handle. Vertical target drags move the frame without moving the page; drags in the gutter still scroll. Tested diagonal corner resize, exact fields and exported PNG pixels.
 - Loaded host regressions also exercised real Watermark JPEG preview/result, verified local save plus sharing through mocked Android ports, and QR generation/editor result actions. Ten focused checks passed, including four new loaded-route tests. Analyzer clean and all 330 Flutter host tests passed with pinned Linux PDFium enabled. No claim about physical touch, keyboard or TalkBack; Android package/device acceptance still pending.
+
+## Resizer lifecycle and late temporary receipts (QA-06 and QA-07)
+
+- The actual catalog route held its Resizer state, aspect lock, dimensions, original and real verified PNG through host portrait → wide → portrait layout and simulated pause/resume. No new picker, ad request, save or History write was triggered.
+- Deterministic platform-channel barriers forced two distinct late results: a valid picker return after a busy editor is torn down, and output allocation after canceling a real codec task. The abandoned import or output stage is released exactly once, never adopted or recorded as success, and source release waits for an active job to retire.
+- The host also verifies that normal system Back is guarded when busy; forced teardown is deliberately not the normal Android Back path. Three new tests and five adjacent checks passed; analyzer clean and all 333 Flutter host tests passed with the pinned Linux PDFium fixture. Android permissions/provider callbacks, activity relaunch, OS process death and actual viewer behavior still require device checks.
