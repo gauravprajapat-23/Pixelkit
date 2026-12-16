@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     private var fileInput: PixelFileInput? = null
     private var pdfInput: PixelPdfInput? = null
     private var pdfPages: PixelPdfPagesGate? = null
+    private var pdfiumNotices: PixelPdfiumNotices? = null
     private var videoInput: PixelVideoInput? = null
     private var fileExport: PixelFileExport? = null
     private var temporaryCache: PixelTemporaryCache? = null
@@ -33,6 +34,9 @@ class MainActivity : FlutterActivity() {
         exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         pdfPages = PixelPdfPagesGate(this, messenger)
+        pdfiumNotices = PixelPdfiumNotices(
+            this, messenger, BuildConfig.DEBUG && BuildConfig.PIXELKIT_PDFIUM_ENABLED,
+        )
         temporaryCache = PixelTemporaryCache(this, messenger)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             optionalVideo = loadOptional(
@@ -106,6 +110,8 @@ class MainActivity : FlutterActivity() {
         fileExport = null
         videoInput?.close()
         videoInput = null
+        pdfiumNotices?.close()
+        pdfiumNotices = null
         closeOptional(pdfPages)
         pdfPages = null
         pdfInput?.close()

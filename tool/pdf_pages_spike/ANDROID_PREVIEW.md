@@ -77,6 +77,18 @@ handle cleanup and native shutdown; do not mix this worker with pdfrx
 library initialization in the same process. The working host implementation
 and malformed/repaired xref policy are covered by the [strict probe](README.md).
 
+## In-app native license notices
+
+On Android, Settings lists **PDFium native notices** only for the opted debug
+payload after all 22 original notice texts pass their pinned digest checks.
+Reading notices never loads PDFium and remains available independently of
+the Dart editor flag or native ABI runtime. It is separate from Flutter's
+**Open-source licenses**. Filenames are exact allowlisted names, and every
+selected text is rechecked within the byte limits before display. The exact
+FreeType notice is decoded as ISO-8859-1 to preserve its original copyright
+character; the rest use strict UTF-8. No stored assets are rewritten.
+
+
 ## Reproducible developer checks and remaining acceptance
 
 Run the prep tests with existing pinned archives (no Gradle/Android build):

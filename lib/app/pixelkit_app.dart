@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
 import '../core/services/pdf_pages_service.dart';
+import '../core/services/pdfium_notices_service.dart';
 import '../core/services/test_ads_service.dart';
 import '../core/services/temporary_cache_service.dart';
 import '../core/services/video_edit_service.dart';
@@ -66,12 +67,14 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
   int _probeVersion = 0;
   bool _testAdsAvailable = false;
   bool _temporaryFilesAvailable = false;
+  bool _pdfiumNoticesAvailable = false;
 
   @override
   void initState() {
     super.initState();
     _probeNativeModules();
     unawaited(_probeTemporaryFiles());
+    unawaited(_probePdfiumNotices());
   }
 
   @override
@@ -129,6 +132,15 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
     final available = await const TemporaryCacheService().available();
     if (mounted && available != _temporaryFilesAvailable) {
       setState(() => _temporaryFilesAvailable = available);
+    }
+  }
+
+  Future<void> _probePdfiumNotices() async {
+    // Notices must be readable with the optional ABI unloaded, even when
+    // navigation to the PDF editor is not supported on this device.
+    final available = await const PdfiumNoticesService().available();
+    if (mounted && available != _pdfiumNoticesAvailable) {
+      setState(() => _pdfiumNoticesAvailable = available);
     }
   }
 
@@ -206,6 +218,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 native: _native,
                 testAdsAvailable: _testAdsAvailable,
                 temporaryFilesAvailable: _temporaryFilesAvailable,
+                pdfiumNoticesAvailable: _pdfiumNoticesAvailable,
                 history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
@@ -277,6 +290,7 @@ class _Page extends StatelessWidget {
     required this.native,
     required this.testAdsAvailable,
     required this.temporaryFilesAvailable,
+    required this.pdfiumNoticesAvailable,
     required this.history,
   });
   final _Section section;
@@ -288,6 +302,7 @@ class _Page extends StatelessWidget {
   final NativePreviewCapabilities native;
   final bool testAdsAvailable;
   final bool temporaryFilesAvailable;
+  final bool pdfiumNoticesAvailable;
   final AppExportHistory history;
 
   static const _reviewTools = <CatalogTool>[
@@ -570,6 +585,7 @@ class _Page extends StatelessWidget {
                   hasOcr: native.ocr,
                   hasTestAds: showReviewTools && testAdsAvailable,
                   hasTemporaryFiles: temporaryFilesAvailable,
+                  hasPdfiumNotices: pdfiumNoticesAvailable,
                 ),
               ],
             ),

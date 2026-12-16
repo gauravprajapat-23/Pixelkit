@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'pdfium_notices_screen.dart';
 import 'temporary_files_screen.dart';
 import 'test_ads_screen.dart';
 
@@ -11,10 +12,12 @@ class SettingsInfo extends StatelessWidget {
     required this.hasOcr,
     this.hasTestAds = false,
     this.hasTemporaryFiles = false,
+    this.hasPdfiumNotices = false,
   });
   final bool hasOcr;
   final bool hasTestAds;
   final bool hasTemporaryFiles;
+  final bool hasPdfiumNotices;
 
   void _show(BuildContext context, String title, List<String> sections) {
     Navigator.of(context).push<void>(
@@ -105,6 +108,18 @@ class SettingsInfo extends StatelessWidget {
           onTap: () =>
               showLicensePage(context: context, applicationName: 'PixelKit'),
         ),
+        if (hasPdfiumNotices) ...[
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.article_outlined),
+            title: const Text('PDFium native notices'),
+            subtitle: const Text('Licenses for the bundled PDF engine'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const PdfiumNoticesScreen()),
+            ),
+          ),
+        ],
         if (hasTemporaryFiles) ...[
           const Divider(height: 1),
           ListTile(

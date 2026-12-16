@@ -336,6 +336,53 @@ void main() {
     expect(calls, ['available', 'available', 'available']);
   });
 
+  testWidgets('packaged PDFium notices are independent of the PDF tool gate', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const notices = MethodChannel('pixelkit/pdfium_notices');
+    const pages = MethodChannel('pixelkit/pdf_pages');
+    var hasPackage = false;
+    var noticesQueries = 0;
+    var pagesQueries = 0;
+    messenger.setMockMethodCallHandler(notices, (call) async {
+      expect(call.method, 'available');
+      noticesQueries++;
+      return hasPackage;
+    });
+    messenger.setMockMethodCallHandler(pages, (_) async {
+      pagesQueries++;
+      return false;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(notices, null);
+      messenger.setMockMethodCallHandler(pages, null);
+    });
+
+    Future<void> settings({required bool bundled}) async {
+      hasPackage = bundled;
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(bundled),
+          child: const PixelKitApp(enableToolPreview: false),
+        ),
+      );
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    await settings(bundled: false);
+    expect(find.text('PDFium native notices'), findsNothing);
+    await settings(bundled: true);
+    expect(find.text('PDFium native notices'), findsOneWidget);
+    expect(find.text('Open-source licenses'), findsOneWidget);
+    expect(noticesQueries, 2);
+    expect(pagesQueries, 0);
+  });
+
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,
   ) async {
