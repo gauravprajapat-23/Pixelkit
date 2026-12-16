@@ -17,6 +17,7 @@ jobs:
     env:
       CI: 'true'
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      PIXELKIT_FLUTTER_VERSION: '3.50.3'
       FLUTTER_REV: 493b58a7f990b9f69491a0116208c713946ece77
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -33,11 +34,12 @@ jobs:
           flutter_dir="$RUNNER_TEMP/pixelkit-flutter"
           git init -q "$flutter_dir"
           git -C "$flutter_dir" remote add origin https://github.com/flutter/flutter.git
-          git -C "$flutter_dir" fetch --depth 1 origin "$FLUTTER_REV"
-          git -C "$flutter_dir" checkout --detach "$FLUTTER_REV"
+          git -C "$flutter_dir" fetch --depth 1 origin "refs/tags/$PIXELKIT_FLUTTER_VERSION:refs/tags/$PIXELKIT_FLUTTER_VERSION"
+          git -C "$flutter_dir" checkout --detach "refs/tags/$PIXELKIT_FLUTTER_VERSION"
           test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$FLUTTER_REV"
           echo "$flutter_dir/bin" >> "$GITHUB_PATH"
-          "$flutter_dir/bin/flutter" --version
+          "$flutter_dir/bin/flutter" --version --machine > "$RUNNER_TEMP/pixelkit-flutter-version.json"
+          jq -e --arg version "$PIXELKIT_FLUTTER_VERSION" '.frameworkVersion == $version' "$RUNNER_TEMP/pixelkit-flutter-version.json"
           "$flutter_dir/bin/flutter" precache --android
           sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
