@@ -123,6 +123,8 @@ Each tool requires P02 and the matching batch, validated input/capabilities, pre
 | PK-T56 | Contact sheet maker | PK-P02, PK-P11 | Grid, spacing, labels and export size controls | Pending; no implementation or device evidence |
 
 ## Verification backlog (15)
+
+See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for device-level steps per MVP tool and recording criteria. The playbook is ready; device tasks are not marked passed.
 | ID | Scenario | Depends on | Acceptance | Status |
 |---|---|---|---|---|
 | QA-01 | Fresh install in airplane mode | P02–P05 | Core app and available offline tools work | Pending |
@@ -198,4 +200,4 @@ Each tool requires P02 and the matching batch, validated input/capabilities, pre
 ## Settings help and privacy verification
 
 - Offline Privacy and File & export help, plus the Flutter license registry, are reachable in Settings. Privacy describes save/share and history behavior accurately, shows the current no-ads state, and discloses diagnostic traffic only when the optional OCR module is available. This is not a final store policy or a native license inventory.
-- 10 targeted Flutter widget checks passed (3 new Settings cases and 7 app/session cases). Includes 320 × 480 at 2× text, notices navigation, and privacy copies with and without OCR. No APK, Android device acceptance, CI or publishing.
+- 10 targeted Flutter widget checks passed (3 new Settings cases and 7 app/session cases). Full baseline: analyzer clean, 235 Flutter host tests passed. Includes 320 × 480 at 2× text, notices navigation, and privacy copies with and without OCR. No APK, Android device acceptance, CI or publishing.
