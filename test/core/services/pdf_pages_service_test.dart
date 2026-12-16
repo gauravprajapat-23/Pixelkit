@@ -158,6 +158,8 @@ void main() {
     var leaseCount = 0;
     var outputs = 0;
     var invalidStage = false;
+    Completer<void>? readyToRelease;
+    Completer<void>? allowRelease;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'available':
@@ -174,6 +176,10 @@ void main() {
         case 'release':
           expect(active, isTrue);
           expect(call.arguments, {'lease': lease});
+          if (readyToRelease != null) {
+            readyToRelease.complete();
+            await allowRelease!.future;
+          }
           active = false;
           return null;
         default:
@@ -262,6 +268,24 @@ void main() {
     invalidStage = true;
     await expectLater(service.merge([a, b]), failure(PdfPagesError.storage));
     expect(await outgoing.list().toList(), isEmpty);
+    invalidStage = false;
+    readyToRelease = Completer<void>();
+    allowRelease = Completer<void>();
+    final cancelled = expectLater(
+      service.merge([a, b]),
+      failure(PdfPagesError.cancelled),
+    );
+    await readyToRelease.future;
+    // The worker has completed real PDFium work and disposed its native
+    // library. Navigation can still cancel before the receipt is published.
+    expect(await outgoing.list().toList(), hasLength(1));
+    await service.cancel();
+    allowRelease.complete();
+    await cancelled;
+    readyToRelease = null;
+    allowRelease = null;
+    expect(await outgoing.list().toList(), isEmpty);
+    expect((await service.inspect(b)).pageCount, 1);
     expect(
       await File('${inbound.path}/$first').readAsBytes(),
       orderedEquals(originalA),
@@ -270,7 +294,7 @@ void main() {
       await File('${inbound.path}/$second').readAsBytes(),
       orderedEquals(originalB),
     );
-    expect(leaseCount, 6);
+    expect(leaseCount, 8);
     expect(active, isFalse);
   }, skip: !enableHost);
 }

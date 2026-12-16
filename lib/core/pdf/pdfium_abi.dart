@@ -1,5 +1,6 @@
 // Minimal declarations for the public PDFium C ABI used by PixelKit.
 // Checked against the pinned PDFium and pdfium_dart 0.4.4 declarations.
+// Binding attribution: docs/third-party/pdfium_dart-0.4.4-LICENSE.txt.
 // No native-assets hook, installer, HTTP client or high-level viewer.
 // ignore_for_file: non_constant_identifier_names, constant_identifier_names, camel_case_types
 import 'dart:ffi' as ffi;

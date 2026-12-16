@@ -114,7 +114,10 @@ final class PdfPagesService implements PdfPagesBackend {
   @override
   Future<bool> available() async {
     try {
-      return await channel.invokeMethod<Object?>('available') == true &&
+      return identical(
+            await channel.invokeMethod<Object?>('available'),
+            true,
+          ) &&
           pdfiumSymbolsAvailable(_soname);
     } on PlatformException {
       return false;
