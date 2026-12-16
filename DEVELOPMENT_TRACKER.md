@@ -282,3 +282,8 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 - Retains the existing violet glyph and app label/package. Adds adaptive Android launcher layers with a centered 48dp glyph in the 66dp safe zone, an API 33 monochrome variant, and a legacy vector fallback.
 - Uses native Android 12+ light/dark splash theme resources with the same mark, and a consistent opaque legacy startup window and Flutter theme handoff. No new activity, startup hold, dependency, permission, or store image. Backup/transfer rules are unchanged.
 - Six launch source contracts and four existing backup contracts passed; Android Build Tools 36 `aapt2 compile` processed all 14 source resources. Merged/link, masked icons, cold/warm splash and actual device transitions still need the Android build and physical checks.
+
+## Reproducible synthetic device fixtures (PK-P07-01)
+
+- [Fixture pack and export oracle](tool/android_review/FIXTURES.md) produce nine small inputs for photo transparency/orientation, searchable PDFs, exact ASCII/Unicode QRs, synthetic OCR text and audible/silent MP4. No real media or binary fixture is committed.
+- Independent desktop generation produced byte-identical packs and manifests (105,336 input bytes excluding manifest). Oracle verified eight media exports plus OCR text and both QR payloads, and rejected tampered input, incorrect dimensions, wrong PDF page order and wrong QR payload. This is synthetic host proof, not app or Android-device acceptance.

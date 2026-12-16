@@ -83,3 +83,8 @@ API 33+ themed launcher mode. The violet mark should stay legible and
 centered, and Flutter should take over without a duplicate splash or color
 flash. Record actual device/variant evidence; XML and resource compilation do
 not substitute for this check.
+
+Use the [synthetic review fixture pack](../tool/android_review/FIXTURES.md) to
+prepare bounded, non-personal inputs and independently verify copies of
+device exports. Its self-test produces desktop samples; those do not count as
+exports from the installed app.
