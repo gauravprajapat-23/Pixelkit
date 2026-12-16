@@ -1,0 +1,138 @@
+# PixelKit development tracker
+
+Source: attached PixelKit PRD v1.0 (all 171 lines). Android-first; launch 15 tools, later expand to 56. Local processing, no account/database, no mandatory backend, no paid API, no placeholder tools. Do not run CI, deploy, activate live ads or publish.
+
+States: Verified only with recorded evidence for the exact criterion; In progress, Pending, Blocked otherwise. Device acceptance is separate from desk and host tests. Record evidence, touched files and blockers before closing a task.
+
+## Phase gates
+| Phase | Scope | Dependencies | Exit gate | Status |
+|---|---|---|---|---|
+| PK-P00 | Repository, dependency/license audit, capability spikes, device matrix | None | Buildable baseline and documented feasibility | In progress |
+| PK-P01 | Theme, navigation, onboarding, catalog, settings | P00 build | Widget tests and accessible navigation | Pending |
+| PK-P02 | File picker, job engine, cache, exports, history | P01 shell | Offline file lifecycle and interruption tests | Pending |
+| PK-P03 | T01–T08 photo tools | P02 + image spike | Fixture and device acceptance for all eight | Pending |
+| PK-P04 | T09–T11 PDF tools | P02 + PDF spike | Page count/order and corrupted input tests | Pending |
+| PK-P05 | T12–T15 media/OCR/QR | P02 + media/OCR/QR spikes | Playback, OCR and QR roundtrip tests | Pending |
+| PK-P06 | AdMob, consent, frequency caps | P01 settings + P02 job events | Test ads, offline/no-fill and reward callback tests | Pending |
+| PK-P07 | MVP regression, privacy, signing, store assets | P03–P06 + devices + release config | All 15 tools verified; release candidate AAB | Pending |
+| PK-P08 | Phase B T16–T28 | P07 + model rights | Model license, quality, memory and offline gates | Pending |
+| PK-P09 | Phase C T29–T39 | P07 + codec matrix | Codec matrix and device playback gates | Pending |
+| PK-P10 | Phase D T40–T48 | P07 + document integrity | Document integrity and password handling gates | Pending |
+| PK-P11 | Phase E T49–T56 | P07 + asset rights | Creator export and template license gates | Pending |
+| PK-P12 | Full regression and performance | Released phases + QA | All released tools verified; final release candidate | Pending |
+
+## Engineering tasks
+| ID | Scope | Dependencies | Acceptance | Status / evidence |
+|---|---|---|---|---|
+| PK-P00-01 | Inspect repository and read PRD | None | Check source, branches and workflows; read all 171 lines | Verified: repository had no branches and the entire PRD was read |
+| PK-P00-02 | Traceability tracker | P00-01 | 13 phase rows, 56 tool rows, 15 QA rows, gate and status for each | Verified by structural count; DEVELOPMENT_TRACKER.md |
+| PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | In progress |
+| PK-P00-04 | Photo/QR feasibility | P00-01 | Format, alpha, orientation, limits and independent QR roundtrip verified | In progress; bench and device checks pending |
+| PK-P00-05 | PDF feasibility | P00-01 | Order/count/text/rotation preserved; corrupt and encrypted inputs rejected | In progress; bench and device checks pending |
+| PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | In progress; bench and device checks pending |
+| PK-P00-07 | Commercial/license review | P00-01 | Record exact SDK, codec, tools, model, fixture and transitive notices; exclude unapproved assets | In progress |
+| PK-P00-08 | Device matrix and production identity | P00-01 | API 26 low-memory, API 33+, current API midrange, tablet/landscape and Android 16KB; owner-approved app ID | Pending; proposed com.pixelkit.studio is not confirmed |
+| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | Pending |
+| PK-P01-02 | Home, catalog and favorites | P01-01 | Search, recent, favorites and six categories; no unreleased or nonfunctional tool actions | Pending |
+| PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | Pending |
+| PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits, cancellation/denial, URI reads | Pending |
+| PK-P02-02 | Typed jobs and workers | P02-01 | Typed definitions/requests/results/errors; bounded concurrency, progress, cancellation and duplicate completion tests | Pending |
+| PK-P02-03 | Atomic cache, output and sharing | P02-02 | Write temp then verify; MediaStore/SAF and share/reopen; originals preserved; recover after interruption | Pending |
+| PK-P02-04 | Local history | P02-03 | Bounded versioned JSON, clear history, startup cleanup and missing output UX; no stored source media/sensitive OCR | Pending |
+| PK-P03-01 | Photo editor and result UI | P02 | Controls, preview parity including EXIF, undo/reset and accessible save/share | Pending |
+| PK-P04-01 | Document intake and page integrity | P02 | Bounded input, corrupt/encrypted rejection and independent output validation | Pending |
+| PK-P05-01 | Native media/OCR bridge | P02 | Typed capability probe, background processing, typed failures and no sensitive logs | Pending |
+| PK-P06-01 | Test ads and UMP | P01-03, P02 | Debug/release IDs separate, consent/privacy controls and offline/no-fill behavior verified | Pending |
+| PK-P06-02 | Placement, timing and reward guard | P06-01 | No ads startup/permissions/edit/processing/back; labeled native; ≤1 interstitial/3 completed jobs and ≥120s; no export gate; opt-in reward once | Pending |
+| PK-P07-01 | MVP release gates | P03–P06 | 15 tools real-device accepted; signing/privacy/Data Safety/current policies/third-party notices/store assets complete; no known critical defects | Pending |
+| PK-P08-01 | Offline model manifests | P07, P00-07 | Pinned exact model checksum/version/license/size and device set; optional download consent and offline inference | Pending |
+| PK-P09-01 | Codec and playback matrix | P07, P05-01 | Track, timestamp, output playback and cancellation verified per codec/device | Pending |
+| PK-P10-01 | Docs privacy and encryption | P07, P04-01 | Camera only for scan; password accepted only when valid, never persisted/logged | Pending |
+| PK-P11-01 | Creator asset and export contract | P07, P00-07 | Licensed fonts/templates, layer correctness and exact output dimensions | Pending |
+| PK-P12-01 | Performance, regression and signed candidate | Released phases + QA | Assess <3s startup and <5s for 12MP compression on named midrange device; measure resource bounds; 99.5% crash-free is a post-launch target only | Pending |
+
+## Tool backlog (56)
+Each tool requires P02 and the matching batch, validated input/capabilities, preview and editable parameters where applicable, progress/cancellation, verified output before success, save/share, originals preserved and cleanup; malformed or oversized inputs fail safely. Cover empty/loading/ready/processing/success/cancelled/error plus automated and physical-device checks. Do not list unreleased tools in the app.
+
+| ID | Tool | Dependencies | Acceptance | Status |
+|---|---|---|---|---|
+| PK-T01 | Image compressor | PK-P02, PK-P03 | Adjustable quality; show original/output bytes; report when target cannot be met | Pending; no implementation or device evidence |
+| PK-T02 | Image resizer | PK-P02, PK-P03 | Pixel dimensions and aspect lock; validate bounds | Pending; no implementation or device evidence |
+| PK-T03 | Image converter | PK-P02, PK-P03 | JPEG/PNG/WebP; explain transparency loss; correct MIME | Pending; no implementation or device evidence |
+| PK-T04 | Crop | PK-P02, PK-P03 | Free and preset ratios; accurate preview/export | Pending; no implementation or device evidence |
+| PK-T05 | Rotate and flip | PK-P02, PK-P03 | 90-degree rotation and both flips; correct orientation | Pending; no implementation or device evidence |
+| PK-T06 | Watermark | PK-P02, PK-P03, T02 + compositor | Text or image overlay; opacity and placement | Pending; no implementation or device evidence |
+| PK-T07 | Photo filters | PK-P02, PK-P03 | Adjustable intensity; consistent preview and output | Pending; no implementation or device evidence |
+| PK-T08 | Passport photo | PK-P02, PK-P03, T02/T04 + sheet layout | User-selected dimensions and sheet layout; no official acceptance guarantee | Pending; no implementation or device evidence |
+| PK-T09 | Image to PDF | PK-P02, PK-P04 | Reorder images; choose page size and margins | Pending; no implementation or device evidence |
+| PK-T10 | PDF merge | PK-P02, PK-P04, PDF page import | Reorder input PDFs; preserve page order and count | Pending; no implementation or device evidence |
+| PK-T11 | PDF split | PK-P02, PK-P04, PDF page extraction | Select valid ranges; output requested pages | Pending; no implementation or device evidence |
+| PK-T12 | Video trim | PK-P02, PK-P05, Media3 trim spike | Preview range; playable output; disclose keyframe precision limits | Pending; no implementation or device evidence |
+| PK-T13 | Video compress | PK-P02, PK-P05, Media3 transcode spike | Resolution/bitrate options; playable output with audio where supported | Pending; no implementation or device evidence |
+| PK-T14 | OCR | PK-P02, PK-P05, Bundled OCR | Extract selectable text offline after model availability; copy/export | Pending; no implementation or device evidence |
+| PK-T15 | QR generator | PK-P02, PK-P05, QR independent decoder | Text/URL encoding; independently decodable output | Pending; no implementation or device evidence |
+| PK-T16 | Background removal | PK-P02, PK-P08, Licensed segmentation weights | Licensed local segmentation; alpha PNG; manual edge refinement | Pending; no implementation or device evidence |
+| PK-T17 | Background replacement | PK-P02, PK-P08, T16 | Solid color or user image; composite respects mask | Pending; no implementation or device evidence |
+| PK-T18 | AI upscaling | PK-P02, PK-P08, Licensed upscale weights | Supported scale factors; tiled inference; warn about synthesized details | Pending; no implementation or device evidence |
+| PK-T19 | Photo denoise | PK-P02, PK-P08 | Adjustable strength; preserve dimensions | Pending; no implementation or device evidence |
+| PK-T20 | Photo sharpening | PK-P02, PK-P08 | Adjustable strength; avoid destructive defaults | Pending; no implementation or device evidence |
+| PK-T21 | Photo restoration | PK-P02, PK-P08, Licensed restoration weights | Licensed local model; compare before/after; disclose limitations | Pending; no implementation or device evidence |
+| PK-T22 | Color adjustment | PK-P02, PK-P08 | Brightness, contrast, saturation, warmth; reset | Pending; no implementation or device evidence |
+| PK-T23 | Blur | PK-P02, PK-P08 | Region or whole image; adjustable radius | Pending; no implementation or device evidence |
+| PK-T24 | Pixelation | PK-P02, PK-P08 | Region selection; flatten output; no reversible hidden layers | Pending; no implementation or device evidence |
+| PK-T25 | Collage | PK-P02, PK-P08 | Multiple layouts; spacing; reorder photos | Pending; no implementation or device evidence |
+| PK-T26 | Batch resize | PK-P02, PK-P08, T02 | Per-file results and failures; cancel safely | Pending; no implementation or device evidence |
+| PK-T27 | Batch compression | PK-P02, PK-P08, T01 | Per-file size reporting; preserve originals | Pending; no implementation or device evidence |
+| PK-T28 | Metadata viewer/remover | PK-P02, PK-P08, EXIF privacy fixtures | Show supported EXIF fields; verify requested metadata removal | Pending; no implementation or device evidence |
+| PK-T29 | Video mute | PK-P02, PK-P09 | Output has no audio track | Pending; no implementation or device evidence |
+| PK-T30 | Audio extraction | PK-P02, PK-P09 | Export supported audio format; preserve duration within tolerance | Pending; no implementation or device evidence |
+| PK-T31 | Video to GIF | PK-P02, PK-P09, T32 + GIF encoder | Select range, FPS and size; valid animated GIF | Pending; no implementation or device evidence |
+| PK-T32 | Video frame capture | PK-P02, PK-P09 | Export selected frame; timestamp shown | Pending; no implementation or device evidence |
+| PK-T33 | Video rotate | PK-P02, PK-P09 | Correct playback orientation | Pending; no implementation or device evidence |
+| PK-T34 | Video crop | PK-P02, PK-P09 | Selected aspect ratio; correct output dimensions | Pending; no implementation or device evidence |
+| PK-T35 | Video speed | PK-P02, PK-P09 | Supported speed range; audio behavior disclosed | Pending; no implementation or device evidence |
+| PK-T36 | Video merge | PK-P02, PK-P09, Codec compatibility | Compatible clips joined; incompatible formats handled explicitly | Pending; no implementation or device evidence |
+| PK-T37 | Audio trim | PK-P02, PK-P09 | Preview range; playable output | Pending; no implementation or device evidence |
+| PK-T38 | Audio conversion | PK-P02, PK-P09 | Supported codecs only; correct extension and MIME | Pending; no implementation or device evidence |
+| PK-T39 | Audio merge | PK-P02, PK-P09 | Ordered tracks; no unexpected silence or truncation | Pending; no implementation or device evidence |
+| PK-T40 | Document scanner | PK-P02, PK-P10, Camera + perspective | Camera capture, perspective correction, page reorder | Pending; no implementation or device evidence |
+| PK-T41 | PDF to images | PK-P02, PK-P10, PDF renderer | Selected pages rendered at chosen resolution | Pending; no implementation or device evidence |
+| PK-T42 | PDF compression | PK-P02, PK-P10 | Explain lossy image recompression; verify readability and page count | Pending; no implementation or device evidence |
+| PK-T43 | PDF page reorder | PK-P02, PK-P10, T10/T11 | Preview and reorder; preserve all selected pages | Pending; no implementation or device evidence |
+| PK-T44 | PDF page rotate | PK-P02, PK-P10 | Selected pages rotate correctly | Pending; no implementation or device evidence |
+| PK-T45 | PDF watermark | PK-P02, PK-P10 | Position/opacity; preserve page count | Pending; no implementation or device evidence |
+| PK-T46 | PDF page numbers | PK-P02, PK-P10 | Start number and position; correct numbering | Pending; no implementation or device evidence |
+| PK-T47 | PDF password protection | PK-P02, PK-P10, Approved PDF encryption | Supported encryption; password not logged or retained | Pending; no implementation or device evidence |
+| PK-T48 | PDF unlock | PK-P02, PK-P10, T47 + password fixtures | Requires valid user-supplied password; no bypass | Pending; no implementation or device evidence |
+| PK-T49 | Sticker maker | PK-P02, PK-P11, Alpha export | Transparent export; supported sticker dimensions | Pending; no implementation or device evidence |
+| PK-T50 | Meme maker | PK-P02, PK-P11, Licensed fonts | Editable text; readable output; licensed fonts | Pending; no implementation or device evidence |
+| PK-T51 | Thumbnail maker | PK-P02, PK-P11, Licensed templates | Templates and custom layers; exact export dimensions | Pending; no implementation or device evidence |
+| PK-T52 | Social image resizer | PK-P02, PK-P11, T02/T04 + presets | Platform presets; crop or pad preview | Pending; no implementation or device evidence |
+| PK-T53 | Poster maker | PK-P02, PK-P11 | Editable text, image and shape layers | Pending; no implementation or device evidence |
+| PK-T54 | Color palette extractor | PK-P02, PK-P11 | Extract representative colors; copy hex values | Pending; no implementation or device evidence |
+| PK-T55 | QR scanner | PK-P02, PK-P11, QR decoder + camera | Decode locally; confirm before opening links | Pending; no implementation or device evidence |
+| PK-T56 | Contact sheet maker | PK-P02, PK-P11 | Grid, spacing, labels and export size controls | Pending; no implementation or device evidence |
+
+## Verification backlog (15)
+| ID | Scenario | Depends on | Acceptance | Status |
+|---|---|---|---|---|
+| QA-01 | Fresh install in airplane mode | P02–P05 | Core app and available offline tools work | Pending |
+| QA-02 | Picker cancelled or permission denied | P02-01 | No crash; clear retry path | Pending |
+| QA-03 | Corrupt/unsupported file | P02 + tool | Actionable error; no invalid output | Pending |
+| QA-04 | Very large image/video/PDF | P02 + tool | Bounded memory or graceful rejection | Pending |
+| QA-05 | Low disk space | P02-03 | Safe failure; originals preserved | Pending |
+| QA-06 | Cancel job or kill process | P02-02/03 | No false success; partial files cleaned | Pending |
+| QA-07 | Rotate device/background app | P01/02 | Stable editor state or documented recovery | Pending |
+| QA-08 | Export/share and reopen | P02-03 + tool | Valid file, correct MIME, correct content | Pending |
+| QA-09 | Ads unavailable/consent denied | P06 | Core flow remains usable | Pending |
+| QA-10 | Rapid navigation and repeated exports | P06-02 | Frequency caps respected; no ad loops | Pending |
+| QA-11 | Reward callback absent/duplicated | P06-02 | No false or duplicate reward | Pending |
+| QA-12 | Small screen, large text, dark mode | P01 + tool | Readable controls, no overflow | Pending |
+| QA-13 | Missing model/checksum failure | P08-01 | Explain availability; no fabricated AI result | Pending |
+| QA-14 | Metadata removal and privacy | P02 + T28 | Requested fields absent; no sensitive logs | Pending |
+| QA-15 | Release APK/AAB on real devices | P07 | Startup, permissions, all released tools verified | Pending |
+
+## Release decisions
+- Confirm production package ID, branding, upload signing, ad IDs and privacy-policy URL. No credentials in Git. No real ads or Play submission without authorization.
+- Recheck [Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878); confirm native 16 KB compatibility and dependency/model licenses with exact release-pinned versions.
+- Revenue is not guaranteed. Optional analytics requires its own privacy review.
