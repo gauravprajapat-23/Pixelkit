@@ -264,3 +264,5 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 
 - Prior Gradle log stopped in Flutter's included build on unresolved Kotlin DSL plugin marker `6.5.7`; underlying repository transport cause unverified. Local file-only doctor confirms cached Gradle 9.5.0 + API/Build Tools 36, but missing full JDK compiler/archiver, Android license file and Flutter-pinned NDK. Earlier direct JVM sources checked Android API types but not this build configuration.
 - Bash syntax and ready/partial/no-execution fixtures passed. Current cloud run returned the expected four missing file checks. No Gradle/Flutter tasks were invoked by the new preflight, no licenses accepted, and no Android artifact created.
+
+- The full Java 21 JDK is now checksum-verified and available locally. Configuration-only offline and online `help` still stop at Flutter Kotlin DSL `6.5.7`; the online log confirms the current build machine cannot reach the Plugin Portal over its configured route. No application configuration, compilation or APK/AAB. SDK license and pinned NDK are independent, still missing locally.
