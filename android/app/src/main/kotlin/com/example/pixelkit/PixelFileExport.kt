@@ -50,7 +50,7 @@ internal class PixelFileExport(
 
     init {
         worker.execute {
-            prune(cache)
+            PixelTemporaryCachePolicy.process.pruneExpired(cache)
             prune(shareCache)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 synchronized(galleryLock) { recoverPendingGalleryRows() }
@@ -89,16 +89,14 @@ internal class PixelFileExport(
     private fun allocate(reply: MethodChannel.Result) {
         worker.execute {
             try {
-                if (!cache.isDirectory && !cache.mkdirs()) throw IOException()
                 val token = UUID.randomUUID().toString()
-                val stage = File(cache, token)
-                if (!stage.createNewFile()) throw IOException()
+                val stage = PixelTemporaryCachePolicy.process.createOwned(cache, token)
                 main.post {
                     if (!closed.get()) {
                         reply.success(mapOf("token" to token, "path" to stage.absolutePath))
                     } else {
                         // This stage was never returned to Dart.
-                        stage.delete()
+                        PixelTemporaryCachePolicy.process.releaseOwned(stage)
                     }
                 }
             } catch (_: Exception) {
@@ -125,7 +123,7 @@ internal class PixelFileExport(
         worker.execute {
             try {
                 val file = File(cache, token)
-                if (file.exists() && !stageFile(token).delete()) throw IOException()
+                if (!PixelTemporaryCachePolicy.process.releaseOwned(file)) throw IOException()
                 main.post { if (!closed.get()) reply.success(null) }
             } catch (_: Exception) {
                 main.post { if (!closed.get()) reply.error("storage", null, null) }

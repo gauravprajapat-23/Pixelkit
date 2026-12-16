@@ -299,6 +299,43 @@ void main() {
     expect(calls.every((method) => method == 'capabilities'), isTrue);
   });
 
+  testWidgets('temporary files route only appears for a native capability', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('pixelkit/temporary_cache');
+    final calls = <String>[];
+    var available = false;
+    var pageKey = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      expect(call.method, 'available');
+      return available;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> openSettings() async {
+      await tester.pumpWidget(
+        ProviderScope(key: ValueKey(++pageKey), child: const PixelKitApp()),
+      );
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    await openSettings();
+    expect(find.text('Temporary files'), findsNothing);
+    available = true;
+    await openSettings();
+    final temporary = find.text('Temporary files');
+    await tester.ensureVisible(temporary);
+    await tester.tap(temporary);
+    await tester.pumpAndSettle();
+    expect(find.text('Clear expired files'), findsOneWidget);
+    expect(calls, ['available', 'available', 'available']);
+  });
+
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,
   ) async {

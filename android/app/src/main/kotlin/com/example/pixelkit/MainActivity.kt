@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
     private var pdfPages: PixelPdfPagesGate? = null
     private var videoInput: PixelVideoInput? = null
     private var fileExport: PixelFileExport? = null
+    private var temporaryCache: PixelTemporaryCache? = null
     private var exportHistory: PixelExportHistory? = null
     private var nativePreview: MethodChannel? = null
     private var optionalVideo: AutoCloseable? = null
@@ -32,6 +33,7 @@ class MainActivity : FlutterActivity() {
         exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         pdfPages = PixelPdfPagesGate(this, messenger)
+        temporaryCache = PixelTemporaryCache(this, messenger)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             optionalVideo = loadOptional(
                 "PixelVideoEdit", arrayOf(Activity::class.java, BinaryMessenger::class.java),
@@ -98,6 +100,8 @@ class MainActivity : FlutterActivity() {
         optionalOcr = null
         exportHistory?.close()
         exportHistory = null
+        temporaryCache?.close()
+        temporaryCache = null
         fileExport?.close()
         fileExport = null
         videoInput?.close()

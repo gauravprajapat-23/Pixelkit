@@ -106,6 +106,35 @@ enum PhotoTool {
   final String title, headline, action, cancel, operation, filenameSuffix, id;
 }
 
+/// In-memory proof of one verified staged result. Its identity alone is useful:
+/// it has no source, destination, settings, names or timestamps to export.
+final class PhotoVerifiedResultReceipt {
+  PhotoVerifiedResultReceipt._();
+}
+
+/// An optional navigator owned by the host route, not by the editor or codec.
+/// Back, Save and Share never call [onBrowseTools].
+class PhotoResultNavigationScope extends InheritedWidget {
+  const PhotoResultNavigationScope({
+    super.key,
+    required super.child,
+    required this.onVerified,
+    required this.onBrowseTools,
+  });
+
+  final void Function(PhotoVerifiedResultReceipt receipt) onVerified;
+  final void Function(
+    BuildContext editorContext,
+    PhotoVerifiedResultReceipt receipt,
+  )
+  onBrowseTools;
+
+  @override
+  bool updateShouldNotify(PhotoResultNavigationScope oldWidget) =>
+      onVerified != oldWidget.onVerified ||
+      onBrowseTools != oldWidget.onBrowseTools;
+}
+
 /// Real image import, codec and verified save. Catalog release is gated on
 /// sharing, persistence and device acceptance.
 class PhotoEditorScreen extends StatefulWidget {
@@ -142,7 +171,16 @@ typedef _WatermarkWork = ({
   String? overlayPath,
   Uint8List? textPng,
 });
-typedef _Outcome = ({_PhotoMetrics result, StagedExport stage});
+
+// Each adopted output needs stable identity for Save and Browse. Dart records
+// do not guarantee identity across optimizer allocations.
+final class _Outcome {
+  _Outcome({required this.result, required this.stage});
+
+  final _PhotoMetrics result;
+  final StagedExport stage;
+}
+
 typedef _EncodedPhoto = ({_PhotoMetrics metrics, Uint8List bytes});
 
 Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
@@ -362,6 +400,81 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   String? _saved;
   _Outcome? _result;
   JobHandle<_Outcome>? _job;
+  PhotoVerifiedResultReceipt? _resultReceipt;
+  PhotoVerifiedResultReceipt? _browseCommitted;
+  _Outcome? _savedResult;
+  bool _browsePending = false;
+
+  void _invalidateResultNavigation() => _resultReceipt = null;
+
+  bool get _isCurrent => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  PhotoResultNavigationScope? _navigation() =>
+      context.getInheritedWidgetOfExactType<PhotoResultNavigationScope>();
+
+  bool _canBrowse(_Outcome outcome, PhotoVerifiedResultReceipt receipt) =>
+      _isCurrent &&
+      !_busy &&
+      !_filterUpdating &&
+      identical(_result, outcome) &&
+      identical(_resultReceipt, receipt) &&
+      !identical(_browseCommitted, receipt);
+
+  Future<void> _browseTools(
+    _Outcome outcome,
+    PhotoVerifiedResultReceipt receipt,
+  ) async {
+    if (_browsePending ||
+        !_canBrowse(outcome, receipt) ||
+        _navigation() == null) {
+      return;
+    }
+    setState(() => _browsePending = true);
+    try {
+      if (!identical(_savedResult, outcome)) {
+        var resolved = false;
+        final discard = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) {
+            void resolve(bool value) {
+              if (resolved || ModalRoute.of(dialogContext)?.isCurrent != true) {
+                return;
+              }
+              resolved = true;
+              Navigator.of(dialogContext).pop(value);
+            }
+
+            return AlertDialog(
+              title: const Text('Discard unsaved result?'),
+              content: const Text(
+                'Leaving this editor discards the unsaved result. '
+                'Your original file stays unchanged.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => resolve(false),
+                  child: const Text('Keep editing'),
+                ),
+                FilledButton(
+                  onPressed: () => resolve(true),
+                  child: const Text('Discard and browse'),
+                ),
+              ],
+            );
+          },
+        );
+        if (discard != true) return;
+      }
+      if (!mounted || !_canBrowse(outcome, receipt)) return;
+      final navigator = _navigation();
+      if (navigator == null) return;
+      // Commit this one gesture synchronously before asking the host to leave.
+      _browseCommitted = receipt;
+      navigator.onBrowseTools(context, receipt);
+    } finally {
+      if (mounted) setState(() => _browsePending = false);
+    }
+  }
 
   bool get _busy => _picking || _saving || _job != null;
 
@@ -383,7 +496,6 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
     final image = _image;
     final overlay = _overlay;
     final result = _result;
-    final job = _job;
     if (_picking) unawaited(_ignore(widget.input.cancel()));
     _filterTimer?.cancel();
     _watermarkText.dispose();
@@ -399,10 +511,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       if (image != null) await _releaseInput(image);
       if (overlay != null) await _releaseInput(overlay);
       if (result != null && !_saving) await _releaseOutput(result.stage);
-      if (job != null) {
-        final end = await job.result;
-        if (end is JobSuccess<_Outcome>) await _releaseOutput(end.value.stage);
-      }
+      // _process owns any unadopted stage returned by a finishing job.
     }());
     super.dispose();
   }
@@ -465,6 +574,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         _geometryPreview = preview;
         _resetControls();
         _result = null;
+        _savedResult = null;
         _gallery = false;
         _saved = null;
       });
@@ -498,7 +608,10 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         return;
       }
       final previous = _overlay;
-      setState(() => _overlay = next);
+      setState(() {
+        _overlay = next;
+        _invalidateResultNavigation();
+      });
       if (previous != null) await _releaseInput(previous);
     } on FileInputFailure catch (failure) {
       if (mounted) {
@@ -569,6 +682,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   }
 
   void _resetControls() {
+    _invalidateResultNavigation();
     _geometryRevision++;
     ++_filterRevision;
     _filterTimer?.cancel();
@@ -626,6 +740,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   void _editSize(ResizeAxis axis) {
     setState(() {
       _editedAxis = axis;
+      _invalidateResultNavigation();
       _problem = null;
       if (!_locked) return;
       try {
@@ -645,6 +760,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   Future<void> _process() async {
     final source = _image;
     if (_busy || source == null) return;
+    // Keep the previous staged output saveable, but never make it a fresh
+    // completion if this rerun fails, is cancelled, or is rejected on input.
+    if (_resultReceipt != null) setState(_invalidateResultNavigation);
     FocusScope.of(context).unfocus();
     final Object options;
     if (_resizing) {
@@ -799,7 +917,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         // Publishing here is a scoped private preview, not a user file write.
         // Seal the synchronous handoff to avoid leaking an orphaned output.
         context.beginCommit();
-        return (result: result.metrics, stage: stage);
+        return _Outcome(result: result.metrics, stage: stage);
       } catch (_) {
         await store.release(stage);
         rethrow;
@@ -811,13 +929,25 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       _localOption = false;
     });
     final outcome = await job.result;
-    if (!mounted) return;
+    if (!mounted) {
+      if (outcome case JobSuccess<_Outcome>(:final value)) {
+        await _ignore(store.release(value.stage));
+      }
+      return;
+    }
+    final navigation = _isCurrent ? _navigation() : null;
+    final receipt = outcome is JobSuccess<_Outcome> && navigation != null
+        ? PhotoVerifiedResultReceipt._()
+        : null;
     final previous = _result;
     setState(() {
       _job = null;
       switch (outcome) {
         case JobSuccess<_Outcome>(:final value):
           _result = value;
+          _resultReceipt = receipt;
+          _browseCommitted = null;
+          _savedResult = null;
           _gallery = false;
           _saved = null;
         case JobCancelled<_Outcome>():
@@ -837,7 +967,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       }
     });
     if (outcome is JobSuccess<_Outcome>) {
-      if (previous != null) await _releaseOutput(previous.stage);
+      if (receipt != null) navigation!.onVerified(receipt);
+      if (previous != null) await _ignore(store.release(previous.stage));
+      if (!mounted) return;
       try {
         final available = await widget.export.canSaveToGallery(
           mimeType: outcome.value.result.mimeType,
@@ -869,8 +1001,11 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         mimeType: output.result.mimeType,
       );
       if (destination != null) {
-        if (mounted) {
-          setState(() => _saved = 'Saved as ${destination.displayName}');
+        if (mounted && identical(_result, output)) {
+          setState(() {
+            _saved = 'Saved as ${destination.displayName}';
+            _savedResult = output;
+          });
         }
         final history = widget.history;
         if (history != null) {
@@ -976,6 +1111,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     : (_) {
                         setState(() {
                           _filter = filter;
+                          _invalidateResultNavigation();
                           _showBefore = false;
                         });
                         _scheduleFilterPreview();
@@ -995,6 +1131,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
               : (v) {
                   setState(() {
                     _intensity = v.round();
+                    _invalidateResultNavigation();
                     _showBefore = false;
                   });
                   _scheduleFilterPreview();
@@ -1029,6 +1166,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                 ? null
                 : (_) => setState(() {
                     _watermarkMode = _WatermarkMode.text;
+                    _invalidateResultNavigation();
                     _problem = null;
                   }),
           ),
@@ -1039,6 +1177,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                 ? null
                 : (_) => setState(() {
                     _watermarkMode = _WatermarkMode.photo;
+                    _invalidateResultNavigation();
                     _problem = null;
                   }),
           ),
@@ -1050,6 +1189,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
           enabled: !_busy,
           maxLength: 120,
           maxLines: 2,
+          onChanged: (_) => setState(_invalidateResultNavigation),
           decoration: const InputDecoration(labelText: 'Watermark text'),
         )
       else ...[
@@ -1085,7 +1225,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         onChanged: _busy
             ? null
             : (p) {
-                if (p != null) setState(() => _position = p);
+                if (p != null) {
+                  setState(() {
+                    _position = p;
+                    _invalidateResultNavigation();
+                  });
+                }
               },
       ),
       Text('Opacity: ${(_opacity * 100).round()}%'),
@@ -1094,7 +1239,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         max: 1,
         divisions: 95,
         value: _opacity,
-        onChanged: _busy ? null : (v) => setState(() => _opacity = v),
+        onChanged: _busy
+            ? null
+            : (v) => setState(() {
+                _opacity = v;
+                _invalidateResultNavigation();
+              }),
         semanticFormatterCallback: (v) =>
             'Opacity ${(v * 100).round()} percent',
       ),
@@ -1104,7 +1254,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         max: .75,
         divisions: 65,
         value: _watermarkScale,
-        onChanged: _busy ? null : (v) => setState(() => _watermarkScale = v),
+        onChanged: _busy
+            ? null
+            : (v) => setState(() {
+                _watermarkScale = v;
+                _invalidateResultNavigation();
+              }),
         semanticFormatterCallback: (v) =>
             'Watermark size ${(v * 100).round()} percent',
       ),
@@ -1124,7 +1279,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         max: 100,
         divisions: 99,
         label: '${_quality.round()}%',
-        onChanged: _busy ? null : (v) => setState(() => _quality = v),
+        onChanged: _busy
+            ? null
+            : (v) => setState(() {
+                _quality = v;
+                _invalidateResultNavigation();
+              }),
         semanticFormatterCallback: (v) => 'Quality ${v.round()} percent',
       ),
     ],
@@ -1150,6 +1310,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   Widget build(BuildContext context) {
     final image = _image;
     final output = _result;
+    final navigation = context
+        .dependOnInheritedWidgetOfExactType<PhotoResultNavigationScope>();
+    final resultReceipt = navigation == null ? null : _resultReceipt;
     final png = image?.mimeType == 'image/png';
     return PopScope(
       canPop: !_busy,
@@ -1205,6 +1368,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                       enabled: !_busy,
                       onChanged: (value) => setState(() {
                         _crop = value;
+                        _invalidateResultNavigation();
                         _problem = null;
                       }),
                     )
@@ -1215,6 +1379,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                       enabled: !_busy,
                       onChanged: (value) => setState(() {
                         _rotation = value;
+                        _invalidateResultNavigation();
                         _problem = null;
                       }),
                     ),
@@ -1228,9 +1393,13 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     enabled: !_busy,
                     onSheet: (value) => setState(() {
                       _sheet = value;
+                      _invalidateResultNavigation();
                       _problem = null;
                     }),
-                    onEdit: () => setState(() => _problem = null),
+                    onEdit: () => setState(() {
+                      _problem = null;
+                      _invalidateResultNavigation();
+                    }),
                   )
                 else if (_watermarking)
                   _buildWatermarkControls()
@@ -1242,7 +1411,10 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     onChanged: _busy
                         ? null
                         : (value) {
-                            setState(() => _locked = value);
+                            setState(() {
+                              _locked = value;
+                              _invalidateResultNavigation();
+                            });
                             if (value) _editSize(_editedAxis);
                           },
                   ),
@@ -1273,6 +1445,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                             if (value != null) {
                               setState(() {
                                 _format = value;
+                                _invalidateResultNavigation();
                                 _allowWhite = false;
                                 _problem = null;
                               });
@@ -1297,6 +1470,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                           ? null
                           : (value) => setState(() {
                               _allowWhite = value;
+                              _invalidateResultNavigation();
                               _problem = null;
                             }),
                     ),
@@ -1314,6 +1488,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     enabled: !_busy,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(_invalidateResultNavigation),
                     decoration: const InputDecoration(
                       labelText: 'Target size in KB (optional)',
                     ),
@@ -1409,6 +1584,14 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                   Semantics(liveRegion: true, child: Text(_problem!)),
                 if (_saved != null)
                   Semantics(liveRegion: true, child: Text(_saved!)),
+                if (resultReceipt != null)
+                  TextButton(
+                    onPressed:
+                        !_browsePending && _canBrowse(output, resultReceipt)
+                        ? () => _browseTools(output, resultReceipt)
+                        : null,
+                    child: const Text('Browse tools'),
+                  ),
               ],
             ],
           ),

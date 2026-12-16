@@ -41,12 +41,7 @@ internal class PixelPdfInput(
     private class Failure(val code: String) : IOException()
 
     init {
-        worker.execute {
-            val cutoff = System.currentTimeMillis() - RETAIN_MILLIS
-            cache.listFiles()?.forEach {
-                if (it.name.matches(tokenPattern) && it.isFile && it.lastModified() < cutoff) remove(it)
-            }
-        }
+        worker.execute { PixelTemporaryCachePolicy.process.pruneExpired(cache) }
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
                 "pickPdf" -> launch(call.argument<Boolean>("localOnly") == true, false, 1, reply)
@@ -132,7 +127,6 @@ internal class PixelPdfInput(
         var result: Any? = null
         var code: String? = null
         try {
-            if (!cache.isDirectory && !cache.mkdirs()) throw Failure("storage")
             var declared = 0L
             val inputs = uris.map { uri ->
                 checkpoint(current)
@@ -149,8 +143,7 @@ internal class PixelPdfInput(
             val imported = inputs.map { asset ->
                 checkpoint(current)
                 val token = UUID.randomUUID().toString()
-                val output = File(cache, token)
-                if (!output.createNewFile()) throw Failure("storage")
+                val output = PixelTemporaryCachePolicy.process.createOwned(cache, token)
                 stages.add(output)
                 val size = copy(asset.uri, output, current, PdfIntakePolicy.MAX_BYTES - written)
                 written += size
@@ -261,12 +254,7 @@ internal class PixelPdfInput(
         }
         worker.execute {
             val file = File(cache, token)
-            val removed = try {
-                file.canonicalFile == File(cache.canonicalFile, token) &&
-                    (!file.exists() || (file.isFile && remove(file)))
-            } catch (_: IOException) {
-                false
-            }
+            val removed = remove(file)
             main.post {
                 if (removed) reply.success(null)
                 else reply.error("storage", null, null)
@@ -274,7 +262,7 @@ internal class PixelPdfInput(
         }
     }
 
-    private fun remove(file: File): Boolean = try { file.delete() } catch (_: SecurityException) { false }
+    private fun remove(file: File): Boolean = PixelTemporaryCachePolicy.process.releaseOwned(file)
 
     private fun cancelImport() {
         val current = selection ?: return
@@ -291,7 +279,6 @@ internal class PixelPdfInput(
 
     private companion object {
         const val PICK_PDF = 0x5A03
-        const val RETAIN_MILLIS = 24 * 60 * 60 * 1000L
         val canceller = Executors.newSingleThreadExecutor()
         val tokenPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }

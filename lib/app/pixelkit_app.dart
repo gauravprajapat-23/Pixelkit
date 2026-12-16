@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/history/app_export_history.dart';
 import '../core/services/pdf_pages_service.dart';
 import '../core/services/test_ads_service.dart';
+import '../core/services/temporary_cache_service.dart';
 import '../core/services/video_edit_service.dart';
 import '../features/catalog/home_tools_panel.dart';
 import '../features/catalog/tool_catalog.dart';
@@ -20,6 +21,7 @@ import '../features/pdf_pages/pdf_pages_screen.dart';
 import '../features/video/video_editor_screen.dart';
 import '../features/qr_generator/qr_generator_screen.dart';
 import '../features/passport/passport_screen.dart';
+import '../features/photo_editor/photo_result_navigation.dart';
 import '../features/image_pdf/image_pdf_screen.dart';
 import '../features/geometry/crop_screen.dart';
 import '../features/watermark/watermark_screen.dart';
@@ -63,11 +65,13 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
   NativePreviewCapabilities _native = const NativePreviewCapabilities();
   int _probeVersion = 0;
   bool _testAdsAvailable = false;
+  bool _temporaryFilesAvailable = false;
 
   @override
   void initState() {
     super.initState();
     _probeNativeModules();
+    unawaited(_probeTemporaryFiles());
   }
 
   @override
@@ -118,6 +122,13 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
     final available = await const TestAdsService().available();
     if (mounted && version == _probeVersion && available != _testAdsAvailable) {
       setState(() => _testAdsAvailable = available);
+    }
+  }
+
+  Future<void> _probeTemporaryFiles() async {
+    final available = await const TemporaryCacheService().available();
+    if (mounted && available != _temporaryFilesAvailable) {
+      setState(() => _temporaryFilesAvailable = available);
     }
   }
 
@@ -194,6 +205,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 showReviewTools: kDebugMode && widget.enableToolPreview,
                 native: _native,
                 testAdsAvailable: _testAdsAvailable,
+                temporaryFilesAvailable: _temporaryFilesAvailable,
                 history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
@@ -264,6 +276,7 @@ class _Page extends StatelessWidget {
     required this.showReviewTools,
     required this.native,
     required this.testAdsAvailable,
+    required this.temporaryFilesAvailable,
     required this.history,
   });
   final _Section section;
@@ -274,6 +287,7 @@ class _Page extends StatelessWidget {
   final bool showReviewTools;
   final NativePreviewCapabilities native;
   final bool testAdsAvailable;
+  final bool temporaryFilesAvailable;
   final AppExportHistory history;
 
   static const _reviewTools = <CatalogTool>[
@@ -425,8 +439,35 @@ class _Page extends StatelessWidget {
       _ => null,
     };
     if (editor == null) return;
+    const photoIds = {
+      'image-compressor',
+      'image-resizer',
+      'image-converter',
+      'crop-photo',
+      'rotate-flip',
+      'watermark',
+      'photo-filters',
+      'passport-photo',
+    };
+    PhotoVerifiedResultReceipt? activeReceipt;
+    final editorScreen = photoIds.contains(tool.id)
+        ? PhotoResultNavigationScope(
+            onVerified: (receipt) => activeReceipt = receipt,
+            onBrowseTools: (editorContext, receipt) {
+              if (!identical(activeReceipt, receipt) ||
+                  !editorContext.mounted ||
+                  ModalRoute.of(editorContext)?.isCurrent != true) {
+                return;
+              }
+              activeReceipt = null;
+              Navigator.of(editorContext).pop();
+              onTools();
+            },
+            child: editor,
+          )
+        : editor;
     final route = Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => editor));
+        .push<void>(MaterialPageRoute(builder: (_) => editorScreen));
     try {
       await _recents.record(tool.id);
     } on Object {
@@ -528,6 +569,7 @@ class _Page extends StatelessWidget {
                 SettingsInfo(
                   hasOcr: native.ocr,
                   hasTestAds: showReviewTools && testAdsAvailable,
+                  hasTemporaryFiles: temporaryFilesAvailable,
                 ),
               ],
             ),

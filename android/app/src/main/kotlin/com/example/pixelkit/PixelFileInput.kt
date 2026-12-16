@@ -47,12 +47,7 @@ internal class PixelFileInput(
     private data class Asset(val uri: Uri, val name: String?)
 
     init {
-        worker.execute {
-            val cutoff = System.currentTimeMillis() - RETAIN_MILLIS
-            cache.listFiles()?.forEach {
-                if (isToken(it.name) && it.isFile && it.lastModified() < cutoff) it.delete()
-            }
-        }
+        worker.execute { PixelTemporaryCachePolicy.process.pruneExpired(cache) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickImage" -> launch(call.argument<Boolean>("localOnly") == true, false, 1, result)
@@ -75,7 +70,7 @@ internal class PixelFileInput(
                     } else {
                         worker.execute {
                             val file = File(cache, token)
-                            val deleted = !file.exists() || file.delete()
+                            val deleted = PixelTemporaryCachePolicy.process.releaseOwned(file)
                             main.post {
                                 if (deleted) result.success(null)
                                 else result.error("storage", null, null)
@@ -188,10 +183,6 @@ internal class PixelFileInput(
     }
 
     private fun copyAndReply(uris: List<Uri>, current: Selection) {
-        if (!cache.isDirectory && !cache.mkdirs()) {
-            complete(current, code = "storage")
-            return
-        }
         val stages = ArrayList<File>(uris.size)
         var result: Any? = null
         var code: String? = null
@@ -212,8 +203,7 @@ internal class PixelFileInput(
             val copies = assets.map { asset ->
                 if (current.cancelled.get()) throw OperationCanceledException()
                 val token = UUID.randomUUID().toString()
-                val output = File(cache, token)
-                if (!output.createNewFile()) throw Failure("storage")
+                val output = PixelTemporaryCachePolicy.process.createOwned(cache, token)
                 stages.add(output)
                 val (values, length) = copyAndInspect(asset, output, token, current, budget - actualTotal)
                 actualTotal += length
@@ -285,11 +275,7 @@ internal class PixelFileInput(
     }
 
     private fun removeStages(stages: List<File>) {
-        stages.forEach {
-            try { it.delete() } catch (_: SecurityException) {
-                // If an app-private unlink fails, startup pruning will retry.
-            }
-        }
+        stages.forEach { PixelTemporaryCachePolicy.process.releaseOwned(it) }
     }
 
     private fun complete(
@@ -377,7 +363,6 @@ internal class PixelFileInput(
 
     private companion object {
         const val PICK_IMAGE = 0x5A01
-        const val RETAIN_MILLIS = 24 * 60 * 60 * 1000L
         val canceller = Executors.newSingleThreadExecutor()
         val idPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         fun isToken(token: String): Boolean = idPattern.matches(token)

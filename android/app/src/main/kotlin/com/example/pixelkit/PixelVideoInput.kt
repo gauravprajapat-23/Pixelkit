@@ -49,12 +49,7 @@ internal class PixelVideoInput(
     )
 
     init {
-        worker.execute {
-            val cutoff = System.currentTimeMillis() - RETAIN_MILLIS
-            cache.listFiles()?.forEach {
-                if (tokenPattern.matches(it.name) && it.isFile && it.lastModified() < cutoff) remove(it)
-            }
-        }
+        worker.execute { PixelTemporaryCachePolicy.process.pruneExpired(cache) }
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
                 "pickVideo" -> launch(call.argument<Boolean>("localOnly") == true, reply)
@@ -128,10 +123,8 @@ internal class PixelVideoInput(
             val mime = try { resolver.getType(uri) } catch (_: RuntimeException) { null }
             if (!VideoIntakePolicy.metadataMatches(metadata.name, mime)) throw Failure("unsupported")
             checkpoint(current)
-            if (!cache.isDirectory && !cache.mkdirs()) throw Failure("storage")
             val token = UUID.randomUUID().toString()
-            val output = File(cache, token)
-            if (!output.createNewFile()) throw Failure("storage")
+            val output = PixelTemporaryCachePolicy.process.createOwned(cache, token)
             stage = output
             val length = copy(uri, output, current)
             checkpoint(current)
@@ -325,12 +318,7 @@ internal class PixelVideoInput(
         }
         worker.execute {
             val file = File(cache, token)
-            val removed = try {
-                file.canonicalFile == File(cache.canonicalFile, token) &&
-                    (!file.exists() || (file.isFile && remove(file)))
-            } catch (_: Exception) {
-                false
-            }
+            val removed = remove(file)
             main.post {
                 if (removed) reply.success(null)
                 else reply.error("storage", null, null)
@@ -338,8 +326,7 @@ internal class PixelVideoInput(
         }
     }
 
-    private fun remove(file: File): Boolean =
-        try { file.delete() } catch (_: SecurityException) { false }
+    private fun remove(file: File): Boolean = PixelTemporaryCachePolicy.process.releaseOwned(file)
 
     private fun checkpoint(current: Selection) {
         if (current.cancelled.get()) throw OperationCanceledException()
@@ -360,7 +347,6 @@ internal class PixelVideoInput(
 
     private companion object {
         const val PICK_VIDEO = 0x5A04
-        const val RETAIN_MILLIS = 24 * 60 * 60 * 1000L
         val canceller = Executors.newSingleThreadExecutor()
         val tokenPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }

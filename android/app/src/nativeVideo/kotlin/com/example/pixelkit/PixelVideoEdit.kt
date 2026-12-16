@@ -167,8 +167,7 @@ class PixelVideoEdit(activity: Activity, messenger: BinaryMessenger) : AutoClose
             ) throw Failure("verification")
             val cache = privateDirectory(OUTPUT_DIRECTORY, create = true)
             val token = UUID.randomUUID().toString()
-            val destination = File(cache, token)
-            if (!destination.createNewFile()) throw Failure("storage")
+            val destination = PixelTemporaryCachePolicy.process.createOwned(cache, token)
             stage = destination
             checkpoint(request)
             // Same private cache volume. The replacement is our own reserved
@@ -194,11 +193,11 @@ class PixelVideoEdit(activity: Activity, messenger: BinaryMessenger) : AutoClose
             code = "verification"
         } finally {
             discardScratch(result.privateFile)
-            if (receipt == null) stage?.let(::remove)
+            if (receipt == null) stage?.let(PixelTemporaryCachePolicy.process::releaseOwned)
         }
         main.post {
             if (active !== request || request.cancelled.get() || closed.get()) {
-                if (receipt != null) stage?.let(::remove)
+                if (receipt != null) stage?.let(PixelTemporaryCachePolicy.process::releaseOwned)
                 if (active === request) finish(request, "cancelled")
                 return@post
             }
@@ -331,7 +330,7 @@ class PixelVideoEdit(activity: Activity, messenger: BinaryMessenger) : AutoClose
         worker.execute {
             val removed = try {
                 val file = File(privateDirectory(OUTPUT_DIRECTORY, create = false), token)
-                file.canonicalFile == file && (!file.exists() || (file.isFile && remove(file)))
+                PixelTemporaryCachePolicy.process.releaseOwned(file)
             } catch (_: Exception) {
                 false
             }

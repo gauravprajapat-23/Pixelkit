@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'temporary_files_screen.dart';
 import 'test_ads_screen.dart';
 
 /// Local help and transparency. No network lookup or external links are
@@ -9,9 +10,11 @@ class SettingsInfo extends StatelessWidget {
     super.key,
     required this.hasOcr,
     this.hasTestAds = false,
+    this.hasTemporaryFiles = false,
   });
   final bool hasOcr;
   final bool hasTestAds;
+  final bool hasTemporaryFiles;
 
   void _show(BuildContext context, String title, List<String> sections) {
     Navigator.of(context).push<void>(
@@ -101,6 +104,18 @@ class SettingsInfo extends StatelessWidget {
           onTap: () =>
               showLicensePage(context: context, applicationName: 'PixelKit'),
         ),
+        if (hasTemporaryFiles) ...[
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.cleaning_services_outlined),
+            title: const Text('Temporary files'),
+            subtitle: const Text('Clear expired private copies'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const TemporaryFilesScreen()),
+            ),
+          ),
+        ],
         if (hasTestAds) ...[
           const Divider(height: 1),
           ListTile(
