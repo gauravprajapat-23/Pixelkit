@@ -16,7 +16,7 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 ## Phase gates
 | Phase | Scope | Dependencies | Exit gate | Status |
 |---|---|---|---|---|
-| PK-P00 | Repository, dependency/license audit, capability spikes, device matrix | None | Buildable baseline and documented feasibility | In progress |
+| PK-P00 | Repository, dependency/license audit, capability spikes, device matrix | None | Buildable baseline and documented feasibility | In progress: [Android bootstrap preflight](docs/PK-P00_ANDROID_BOOTSTRAP.md) captures the Kotlin DSL marker and separate local JDK/SDK gaps; configuration and artifact remain pending. |
 | PK-P01 | Theme, navigation, onboarding, catalog, settings | P00 build | Widget tests and accessible navigation | In progress |
 | PK-P02 | File picker, job engine, cache, exports, history | P01 shell | Offline file lifecycle and interruption tests | In progress: image intake, jobs, SAF and API 29+ Gallery export, share, and saved History integrated. Bounded PDF/MP4 intake wired in source; Android providers, interruption behavior and device acceptance remain. |
 | PK-P03 | T01–T08 photo tools | P02 + image spike | Fixture and device acceptance for all eight | All eight photo tools implemented in debug review; host fixtures pass. Device quality, performance and APK acceptance pending. |
@@ -259,3 +259,8 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 
 - Settings offers a separate offline **PDFium native notices** entry only after all 22 opted debug assets are confirmed against their reviewed hashes. No PDFium load or user-file path is needed. Selected texts are read by exact allowlist and rechecked, bounded to 32 KiB each / 192 KiB total. The verified original FreeType ISO-8859-1 text is displayed faithfully, the other 21 use strict UTF-8.
 - Analyzer clean and all 310 Flutter host tests passed; 22 targeted checks included Settings gating and native notice UI/service; Kotlin compiled directly against Android 36 and Flutter, and the checked host bundle probe verified all 22 originals, traversal/missing/tamper/oversize rejection and recheck. Flutter registry remains separate. No Gradle, APK, installed visibility or device behavior verified.
+
+## Android bootstrap non-build preflight (PK-P00)
+
+- Prior Gradle log stopped in Flutter's included build on unresolved Kotlin DSL plugin marker `6.5.7`; underlying repository transport cause unverified. Local file-only doctor confirms cached Gradle 9.5.0 + API/Build Tools 36, but missing full JDK compiler/archiver, Android license file and Flutter-pinned NDK. Earlier direct JVM sources checked Android API types but not this build configuration.
+- Bash syntax and ready/partial/no-execution fixtures passed. Current cloud run returned the expected four missing file checks. No Gradle/Flutter tasks were invoked by the new preflight, no licenses accepted, and no Android artifact created.

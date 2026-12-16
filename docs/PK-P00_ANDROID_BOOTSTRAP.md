@@ -1,0 +1,14 @@
+# Android review bootstrap (no APK yet)
+
+P00 evidence is source and local prerequisite inspection, not a build or device result.
+
+- Flutter 3.50.3 / Dart 3.14.3; Gradle 9.5.0; AGP 9.3.1; Kotlin Gradle plugin 2.4.20. PixelKit compiles/targets API 36, with min API 26. Flutter pins NDK 28.2.13676358.
+- The prior Android assembly stopped while resolving Flutter's **included build**, not while compiling PixelKit. Gradle could not resolve `org.gradle.kotlin.kotlin-dsl:org.gradle.kotlin.kotlin-dsl.gradle.plugin:6.5.7` from the configured Plugin Portal (Flutter Gradle file line 7). The original log does not establish the underlying HTTP, DNS, proxy or access cause. Do not change AGP/Kotlin or remove a feature on the strength of that error.
+- An unpacked Gradle executable is not a populated plugin/dependency cache. The inspected cloud Java is also a JRE missing `javac` and `jar`; that is a separate prerequisite, not the earlier resolution error. The cloud SDK has API 36 and Build Tools 36.0.0; the Flutter-pinned NDK and Android SDK license file were not present at inspection. An emulator/system image or a real phone is needed for runtime checks, not for configuration.
+
+## Safe preflight sequence
+
+1. Prepare a disposable checkout of the approved review revision; keep temporary directory/config paths and credentials out of Git. Select a full compatible JDK, Android SDK, exact Flutter distribution and pinned Gradle distribution from official sources. Add local Flutter/Android SDK paths in ignored `android/local.properties`. Do not add production identifiers or enable optional debug modules yet.
+2. Set `JAVA_HOME`, `ANDROID_HOME` and `GRADLE_BIN` (the extracted `gradle-9.5.0/bin/gradle` for this pinned repository). Run `bash tool/android_review/check_local_prerequisites.sh`. It checks file presence and does **not** run Gradle/Flutter, contact repositories, accept licenses, or create an artifact. An executable path check does not certify the origin/version of the downloaded archive; record its verified checksum. Presence of a license file does not prove all installed SDK licenses are satisfied.
+3. Only after local prerequisites, try a configuration-only check from the repo root: `"$GRADLE_BIN" -p android --offline --no-daemon --no-scan help --stacktrace`. If a dependency is absent, record the first exact marker/repository before a controlled online configuration retry against the official repositories. A first successful `help` is not an Android build. No alternate untrusted repositories.
+4. At the packaging stage, inspect the resolved debug runtime graph for failed dependencies, then inspect the merged default debug manifest/permissions. Validate one optional debug variant at a time and compare against default. APK/AAB assembly is the final phase; do not dispatch CI or publish. Follow [the device acceptance playbook](PK-P07_ANDROID_ACCEPTANCE.md) separately for installed behavior.
