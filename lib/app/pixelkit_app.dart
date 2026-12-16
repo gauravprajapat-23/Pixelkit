@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
+import '../core/services/pdf_pages_service.dart';
 import '../core/services/video_edit_service.dart';
 import '../features/catalog/home_tools_panel.dart';
 import '../features/catalog/tool_catalog.dart';
@@ -12,6 +15,7 @@ import '../features/resizer/resizer_screen.dart';
 import '../features/settings/settings_info.dart';
 import '../features/history/history_panel.dart';
 import '../features/ocr/ocr_screen.dart';
+import '../features/pdf_pages/pdf_pages_screen.dart';
 import '../features/video/video_editor_screen.dart';
 import '../features/qr_generator/qr_generator_screen.dart';
 import '../features/passport/passport_screen.dart';
@@ -76,6 +80,8 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
   Future<void> _probeNativeModules() async {
     final version = ++_probeVersion;
     if (!kDebugMode || !widget.enableToolPreview) return;
+    // A missing or slow PDF module must not delay independent media tools.
+    unawaited(_probePdfPages(version));
     final registered = await NativePreviewCapabilities.read();
     final supportedVideo =
         registered.video && await const VideoEditService().available();
@@ -84,6 +90,20 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
         () => _native = NativePreviewCapabilities(
           video: supportedVideo,
           ocr: registered.ocr,
+          pdfPages: _native.pdfPages,
+        ),
+      );
+    }
+  }
+
+  Future<void> _probePdfPages(int version) async {
+    final available = await const PdfPagesService().available();
+    if (mounted && version == _probeVersion && available != _native.pdfPages) {
+      setState(
+        () => _native = NativePreviewCapabilities(
+          video: _native.video,
+          ocr: _native.ocr,
+          pdfPages: available,
         ),
       );
     }
@@ -315,6 +335,22 @@ class _Page extends StatelessWidget {
   ];
   List<CatalogTool> get _availableReviewTools => [
     ..._reviewTools,
+    if (native.pdfPages) ...const [
+      CatalogTool(
+        id: 'pdf-merge',
+        label: 'PDF Merge',
+        category: CatalogCategory.pdf,
+        aliases: ['combine PDF', 'join documents'],
+        icon: Icons.merge_type,
+      ),
+      CatalogTool(
+        id: 'pdf-split',
+        label: 'PDF Split',
+        category: CatalogCategory.pdf,
+        aliases: ['extract PDF pages', 'page ranges'],
+        icon: Icons.call_split,
+      ),
+    ],
     if (native.ocr)
       const CatalogTool(
         id: 'ocr',
@@ -353,6 +389,14 @@ class _Page extends StatelessWidget {
       'photo-filters' => FilterScreen(history: history),
       'passport-photo' => PassportScreen(history: history),
       'images-to-pdf' => ImagePdfScreen(history: history),
+      'pdf-merge' when native.pdfPages => PdfMergeScreen(
+        pages: PdfPagesService(),
+        history: history,
+      ),
+      'pdf-split' when native.pdfPages => PdfSplitScreen(
+        pages: PdfPagesService(),
+        history: history,
+      ),
       'qr-generator' => QrGeneratorScreen(history: history),
       'ocr' when native.ocr => OcrScreen(history: history),
       'video-trim' when native.video => VideoEditorScreen(

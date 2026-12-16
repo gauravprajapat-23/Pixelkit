@@ -1,11 +1,11 @@
 # PDF merge/split capability spike (desktop only)
 
-**Decision: feasible for ordinary unencrypted pages; not cleared for Android release.** This standalone package is not imported by the app. It does not change the app dependency graph, publish files, or claim Android hardware or packaged acceptance. Do not run it on user PDFs.
+**Decision: feasible for ordinary unencrypted pages; not cleared for Android release.** This standalone package and its high-level probe are not imported by the app. The strict probe runs the same direct-ABI worker as the optional app bridge. These checks do not package Android or run it on hardware. Use synthetic developer fixtures only.
 
 ## Strict same-handle native follow-up
 
-`lib/strict_pdf_pages.dart` adds a reusable developer-only `StrictPdfPages`
-worker. The API takes bounded `Uint8List` inputs, not file paths, readers or
+`../../lib/core/pdf/strict_pdf_pages.dart` holds the shared strict
+`StrictPdfPages` worker. The API takes bounded `Uint8List` inputs, not file paths, readers or
 native handles. Each source is copied to one owned native buffer. The
 envelope check, `FPDF_LoadMemDocument64`, protection checks,
 `FPDF_DocumentHasValidCrossReferenceTable`, resource checks and page imports
@@ -47,7 +47,7 @@ because the probes will not replace an existing fixture output:
 ```bash
 strict="$work/strict-fixtures"
 python fixtures.py prepare "$strict"
-dart analyze strict_probe.dart lib/strict_pdf_pages.dart
+dart analyze strict_probe.dart
 dart --packages=.dart_tool/package_config.json strict_probe.dart "$strict"
 python fixtures.py verify "$strict"
 python fixtures.py verify-extended "$strict"

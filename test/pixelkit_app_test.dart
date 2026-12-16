@@ -218,6 +218,35 @@ void main() {
     },
   );
 
+  testWidgets('PDF editors stay hidden if the native PDF gate is absent', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const pdfPages = MethodChannel('pixelkit/pdf_pages');
+    final checks = <String>[];
+    messenger.setMockMethodCallHandler(pdfPages, (call) async {
+      checks.add(call.method);
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(pdfPages, null));
+    await tester.pumpWidget(
+      const ProviderScope(child: PixelKitApp(enableToolPreview: true)),
+    );
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('All tools'));
+    await tester.tap(find.text('All tools'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'PDF');
+    await tester.pumpAndSettle();
+
+    expect(checks, ['available']);
+    expect(find.text('Images to PDF'), findsOneWidget);
+    expect(find.text('PDF Merge'), findsNothing);
+    expect(find.text('PDF Split'), findsNothing);
+  });
+
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,
   ) async {

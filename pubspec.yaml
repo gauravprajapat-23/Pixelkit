@@ -16,6 +16,7 @@ dependencies:
   image: 4.13.1
   pdf: 3.13.1
   qr_gen: 0.1.0
+  ffi: 2.2.0
 
 dev_dependencies:
   flutter_test:

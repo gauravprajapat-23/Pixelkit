@@ -2,7 +2,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:pixelkit_pdf_pages_spike/strict_pdf_pages.dart';
+import '../../lib/core/pdf/strict_pdf_pages.dart';
 
 void _need(bool value, String expectation) {
   if (!value) throw StateError(expectation);

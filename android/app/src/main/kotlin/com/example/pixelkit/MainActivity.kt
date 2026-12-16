@@ -12,6 +12,7 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private var fileInput: PixelFileInput? = null
     private var pdfInput: PixelPdfInput? = null
+    private var pdfPages: PixelPdfPagesGate? = null
     private var videoInput: PixelVideoInput? = null
     private var fileExport: PixelFileExport? = null
     private var exportHistory: PixelExportHistory? = null
@@ -28,6 +29,7 @@ class MainActivity : FlutterActivity() {
         fileExport = PixelFileExport(this, flutterEngine.dartExecutor.binaryMessenger)
         exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        pdfPages = PixelPdfPagesGate(this, messenger)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             optionalVideo = loadOptional(
                 "PixelVideoEdit", arrayOf(Activity::class.java, BinaryMessenger::class.java),
@@ -76,6 +78,8 @@ class MainActivity : FlutterActivity() {
         fileExport = null
         videoInput?.close()
         videoInput = null
+        closeOptional(pdfPages)
+        pdfPages = null
         pdfInput?.close()
         pdfInput = null
         fileInput?.close()

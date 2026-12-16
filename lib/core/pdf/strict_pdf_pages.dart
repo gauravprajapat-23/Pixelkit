@@ -1,11 +1,13 @@
-// Developer capability spike only; do not import from the production app.
+// Strict same-handle PDFium worker. The application must hold the process-wide
+// native lease for every use; the host fixture has exclusive process ownership.
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart' show calloc;
-import 'package:pdfium_dart/pdfium_dart.dart' as native;
+
+import 'pdfium_abi.dart' as native;
 
 enum StrictPdfError {
   nativeUnavailable,
@@ -89,11 +91,9 @@ final class StrictPdfResult {
   int get pageCount => pages.length;
 }
 
-/// Synchronous native validation, import and postflight for a developer-only
-/// process that has exclusive PDFium ownership. No high-level pdfrx calls
-/// are safe in the same process while this worker owns PDFium. An isolate
-/// alone does not isolate native global state: app integration still needs
-/// serialized lifecycle ownership or an audited process-wide gate.
+/// Synchronous validation, import and output verification under one PDFium
+/// lifecycle owner. An isolate alone cannot protect PDFium's process globals.
+/// Application callers must retain the native platform lease until exit.
 final class StrictPdfPages {
   StrictPdfPages._(this._pdfium);
 
@@ -114,14 +114,15 @@ final class StrictPdfPages {
   final native.PDFium _pdfium;
   bool _closed = false;
 
-  /// [modulePath] is an audited developer-supplied local library path, never
-  /// user input. The harness checks the pinned archive before extracting it.
+  /// Application callers use the pinned optional package soname. The
+  /// standalone host fixture selects a hash-verified local library instead.
+  /// Never derive this value from a URI, preference or user document.
   static StrictPdfPages openIsolated({required String modulePath}) {
     if (_active || modulePath.isEmpty) {
       throw const StrictPdfException(StrictPdfError.nativeUnavailable);
     }
     try {
-      final library = native.getPdfium(modulePath: modulePath);
+      final library = native.PDFium(ffi.DynamicLibrary.open(modulePath));
       library.FPDF_InitLibrary();
       _active = true;
       return StrictPdfPages._(library);
@@ -191,32 +192,78 @@ final class StrictPdfPages {
     }
   }
 
+  int inspectPageCount(Uint8List source) {
+    _requireOpen();
+    final document = _openStrict(source, sourceNumber: 1);
+    try {
+      return document.pages.length;
+    } finally {
+      _close(document);
+    }
+  }
+
   StrictPdfResult split(Uint8List source, List<StrictPdfRange> ranges) {
     _requireOpen();
-    if (ranges.isEmpty || ranges.length > maxPages) {
-      throw const StrictPdfException(StrictPdfError.invalidRange);
-    }
     final original = _openStrict(source, sourceNumber: 1);
     try {
-      final indices = <int>[];
-      for (final range in ranges) {
-        if (range.first < 1 ||
-            range.first > range.last ||
-            range.last > original.pages.length) {
-          throw const StrictPdfException(StrictPdfError.invalidRange);
-        }
-        final length = range.last - range.first + 1;
-        if (length > maxPages - indices.length) {
-          throw const StrictPdfException(StrictPdfError.resourceLimit);
-        }
-        for (var page = range.first; page <= range.last; page++) {
-          indices.add(page - 1);
-        }
-      }
-      return _assemble([(source: original, indices: indices)]);
+      final groups = _rangeGroups(original, ranges);
+      return _assemble([
+        (source: original, indices: groups.expand((group) => group).toList()),
+      ]);
     } finally {
       _close(original);
     }
+  }
+
+  /// Open/validate the actual source only once. Consume each verified output
+  /// before allocating the next one; the caller checks aggregate output bytes.
+  Future<void> splitEach(
+    Uint8List source,
+    List<StrictPdfRange> ranges,
+    Future<void> Function(StrictPdfResult) consume,
+  ) async {
+    _requireOpen();
+    final original = _openStrict(source, sourceNumber: 1);
+    try {
+      final groups = _rangeGroups(original, ranges);
+      for (final group in groups) {
+        await consume(_assemble([(source: original, indices: group)]));
+      }
+    } finally {
+      _close(original);
+    }
+  }
+
+  List<List<int>> _rangeGroups(_OpenPdf doc, List<StrictPdfRange> ranges) {
+    if (ranges.isEmpty || ranges.length > maxPages) {
+      throw const StrictPdfException(StrictPdfError.invalidRange);
+    }
+    var selectedCount = 0;
+    final selectedResources = _ResourceTally();
+    return [
+      for (final range in ranges)
+        () {
+          if (range.first < 1 ||
+              range.first > range.last ||
+              range.last > doc.pages.length) {
+            throw const StrictPdfException(StrictPdfError.invalidRange);
+          }
+          final length = range.last - range.first + 1;
+          if (length > maxPages - selectedCount) {
+            throw const StrictPdfException(StrictPdfError.resourceLimit);
+          }
+          selectedCount += length;
+          final result = <int>[];
+          for (var page = range.first - 1; page < range.last; page++) {
+            selectedResources.add(doc.pageResources[page]);
+            result.add(page);
+          }
+          if (!_jobLimits(selectedResources)) {
+            throw const StrictPdfException(StrictPdfError.resourceLimit);
+          }
+          return result;
+        }(),
+    ];
   }
 
   void _requireOpen() {
@@ -226,8 +273,9 @@ final class StrictPdfPages {
   _OpenPdf _openStrict(Uint8List source, {int? sourceNumber}) {
     Never fail(StrictPdfError code) =>
         throw StrictPdfException(code, sourceNumber: sourceNumber);
-    if (source.lengthInBytes > maxInputBytes)
+    if (source.lengthInBytes > maxInputBytes) {
       fail(StrictPdfError.resourceLimit);
+    }
     if (source.lengthInBytes < 32) fail(StrictPdfError.malformed);
 
     // PDFium retains data_buf until close. Size checks and all subsequent
@@ -530,8 +578,9 @@ final class StrictPdfPages {
         record,
         native.FPDF_NO_INCREMENTAL,
       );
-      if (hitLimit)
+      if (hitLimit) {
         throw const StrictPdfException(StrictPdfError.resourceLimit);
+      }
       if (ok == 0 || failed || bytes.isEmpty) {
         throw const StrictPdfException(StrictPdfError.outputVerificationFailed);
       }
