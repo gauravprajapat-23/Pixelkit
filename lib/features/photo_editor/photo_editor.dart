@@ -11,6 +11,8 @@ import '../../core/jobs/job_scheduler.dart';
 import '../../core/history/app_export_history.dart';
 import '../compressor/compressor_engine.dart';
 import '../converter/converter_engine.dart';
+import '../geometry/geometry_controls.dart';
+import '../geometry/geometry_engine.dart';
 import '../resizer/resize_engine.dart';
 
 enum PhotoTool {
@@ -40,6 +42,24 @@ enum PhotoTool {
     'Conversion',
     'converted',
     'image-converter',
+  ),
+  crop(
+    'Crop Photo',
+    'Crop to the frame you want',
+    'Crop image',
+    'Cancel crop',
+    'Crop',
+    'cropped',
+    'crop-photo',
+  ),
+  rotate(
+    'Rotate & Flip',
+    'Rotate or mirror your photo',
+    'Apply transforms',
+    'Cancel adjustment',
+    'Adjustment',
+    'rotated',
+    'rotate-flip',
   );
 
   const PhotoTool(
@@ -124,6 +144,25 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
           ),
         );
       }
+      if (options is GeometryCrop || options is GeometryRotation) {
+        final geometry = options is GeometryCrop
+            ? cropImage(bytes, options)
+            : rotateFlipImage(bytes, options as GeometryRotation);
+        return (
+          bytes: geometry.bytes,
+          metrics: (
+            width: geometry.width,
+            height: geometry.height,
+            originalBytes: geometry.originalBytes,
+            outputBytes: geometry.outputBytes,
+            mimeType: geometry.mimeType,
+            extension: geometry.extension,
+            colorProfileRemoved: geometry.colorProfileRemoved,
+            flattenedTransparency: false,
+            targetMet: null,
+          ),
+        );
+      }
       final compressed = compressImage(bytes, options as CompressionOptions);
       return (
         bytes: compressed.bytes,
@@ -144,6 +183,9 @@ Future<_EncodedPhoto> _photoWorker(String path, Object options) =>
 Future<ResizeDimensions> _inspectInWorker(String path) =>
     Isolate.run(() async => inspectResizeImage(await File(path).readAsBytes()));
 
+Future<GeometryPreview> _geometryInWorker(String path) =>
+    Isolate.run(() async => geometryPreview(await File(path).readAsBytes()));
+
 class _PhotoEditorState extends State<PhotoEditorScreen> {
   final _scheduler = JobScheduler(maxQueued: 0);
   final _target = TextEditingController();
@@ -154,6 +196,13 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   bool _locked = true;
   bool get _resizing => widget.tool == PhotoTool.resizer;
   bool get _converting => widget.tool == PhotoTool.converter;
+  bool get _cropping => widget.tool == PhotoTool.crop;
+  bool get _rotating => widget.tool == PhotoTool.rotate;
+  bool get _geometry => _cropping || _rotating;
+  GeometryPreview? _geometryPreview;
+  GeometryCrop? _crop;
+  GeometryRotation _rotation = const GeometryRotation(quarterTurns: 0);
+  int _geometryRevision = 0;
   CompressionFormat _format = CompressionFormat.webp;
   bool _allowWhite = false;
   static const _formats = {
@@ -231,9 +280,18 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         return;
       }
       ResizeDimensions? dimensions;
-      if (_resizing) {
+      GeometryPreview? preview;
+      if (_resizing || _geometry) {
         try {
-          dimensions = await _inspectInWorker(image.path);
+          if (_geometry) {
+            preview = await _geometryInWorker(image.path);
+            dimensions = (
+              width: preview.sourceWidth,
+              height: preview.sourceHeight,
+            );
+          } else {
+            dimensions = await _inspectInWorker(image.path);
+          }
         } on Exception {
           await _releaseInput(image);
           if (mounted) {
@@ -253,6 +311,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
       setState(() {
         _image = image;
         _sourceSize = dimensions;
+        _geometryPreview = preview;
         _resetControls();
         _result = null;
         _gallery = false;
@@ -273,6 +332,17 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
   }
 
   void _resetControls() {
+    _geometryRevision++;
+    _rotation = const GeometryRotation(quarterTurns: 0);
+    final preview = _geometryPreview;
+    _crop = preview == null
+        ? null
+        : GeometryCrop(
+            x: 0,
+            y: 0,
+            width: preview.sourceWidth,
+            height: preview.sourceHeight,
+          );
     _quality = _converting ? 90 : 80;
     _allowWhite = false;
     _format = _image?.mimeType == 'image/webp'
@@ -332,6 +402,12 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
         );
         return;
       }
+    } else if (_cropping) {
+      final crop = _crop;
+      if (crop == null) return;
+      options = crop;
+    } else if (_rotating) {
+      options = _rotation;
     } else if (_converting) {
       options = ConversionOptions(
         format: _format,
@@ -384,6 +460,15 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
           ConversionError.unsupportedImage => JobFailureCode.unsupported,
           ConversionError.matteRequired => JobFailureCode.consentRequired,
           ConversionError.outputVerificationFailed =>
+            JobFailureCode.verificationFailed,
+          _ => JobFailureCode.invalidInput,
+        });
+      } on GeometryException catch (error) {
+        // Geometry options are bounded in the editor and revalidated in the worker.
+        throw JobException(switch (error.code) {
+          GeometryError.unsupportedFormat ||
+          GeometryError.unsupportedImage => JobFailureCode.unsupported,
+          GeometryError.outputVerificationFailed =>
             JobFailureCode.verificationFailed,
           _ => JobFailureCode.invalidInput,
         });
@@ -604,7 +689,29 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     'Original dimensions · ${source.width} × ${source.height} px',
                   ),
                 const SizedBox(height: 8),
-                _ImagePreview(path: image.path, label: 'Original image'),
+                if (!_geometry)
+                  _ImagePreview(path: image.path, label: 'Original image')
+                else if (_geometryPreview case final preview?)
+                  if (_cropping)
+                    CropControls(
+                      key: ValueKey(_geometryRevision),
+                      preview: preview,
+                      enabled: !_busy,
+                      onChanged: (value) => setState(() {
+                        _crop = value;
+                        _problem = null;
+                      }),
+                    )
+                  else
+                    RotationControls(
+                      preview: preview,
+                      value: _rotation,
+                      enabled: !_busy,
+                      onChanged: (value) => setState(() {
+                        _rotation = value;
+                        _problem = null;
+                      }),
+                    ),
                 const SizedBox(height: 16),
                 if (_resizing) ...[
                   SwitchListTile(
@@ -673,7 +780,7 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                             }),
                     ),
                   if (_format != CompressionFormat.png) _qualityControl(),
-                ] else ...[
+                ] else if (!_geometry) ...[
                   if (png)
                     const Text(
                       'PNG is compressed without changing image quality.',
@@ -703,7 +810,9 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                 ),
                 if (_job == null)
                   FilledButton(
-                    onPressed: _busy ? null : _process,
+                    onPressed: _busy || (_cropping && _crop == null)
+                        ? null
+                        : _process,
                     child: Text(widget.tool.action),
                   )
                 else ...[
@@ -753,6 +862,8 @@ class _PhotoEditorState extends State<PhotoEditorScreen> {
                     PhotoTool.resizer => 'Resized image',
                     PhotoTool.compressor => 'Compressed image',
                     PhotoTool.converter => 'Converted image',
+                    PhotoTool.crop => 'Cropped image',
+                    PhotoTool.rotate => 'Transformed image',
                   },
                 ),
                 const SizedBox(height: 12),

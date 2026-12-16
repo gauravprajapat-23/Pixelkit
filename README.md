@@ -31,10 +31,10 @@ The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR dec
 
 ## First tool review
 
-Image Compressor, Image Resizer and Image Converter are available only in a debug session with the
+Image Compressor, Image Resizer, Image Converter, Crop Photo and Rotate & Flip are available only in a debug session with the
 `PIXELKIT_TOOL_PREVIEW=true` Dart define. They process real JPEG, PNG and WebP
-files locally, uses Android's picker, verifies the written SAF destination or API 29+ gallery output
-before saying Saved, and hands shares to Android's chooser. Opening the chooser
+files locally, use Android's picker, verify the written SAF destination or API 29+ gallery output
+before saying Saved, and hand shares to Android's chooser. Opening the chooser
 does not mean the file was delivered. No files are processed on a server.
 
 For host verification use `flutter pub get`, then `dart pub get` inside

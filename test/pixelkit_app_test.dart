@@ -65,7 +65,8 @@ void main() {
     );
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('View tools'));
+    await tester.ensureVisible(find.text('All tools'));
+    await tester.tap(find.text('All tools'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Image Compressor'));
     await tester.tap(find.text('Image Compressor'));
@@ -93,6 +94,24 @@ void main() {
     await tester.tap(find.text('Image Converter'));
     await tester.pumpAndSettle();
     expect(find.text('Convert to another format'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'crop');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Crop Photo'));
+    await tester.tap(find.text('Crop Photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crop to the frame you want'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'mirror');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Rotate & Flip'));
+    await tester.tap(find.text('Rotate & Flip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rotate or mirror your photo'), findsOneWidget);
   });
 
   testWidgets('wide devices get a navigation rail and theme selection works', (

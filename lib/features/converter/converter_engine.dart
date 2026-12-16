@@ -223,17 +223,27 @@ img.Image _ontoWhite(img.Image image) {
   int width,
   int height,
   CompressionFormat sourceFormat,
+  ConversionOptions options,
   bool transparency,
   bool flattened,
   bool profile,
 })
-_prepare(Uint8List input, ConversionOptions options) {
+_prepare(
+  Uint8List input,
+  ConversionOptions Function(CompressionFormat) optionsFor,
+  img.Image Function(img.Image) transform,
+) {
   final source = _format(input);
+  final options = optionsFor(source);
+  _validateOptions(options);
   final declaredProfile = _inspectBytes(input, source);
   var image = _decode(input, source);
+  final profile = declaredProfile || image.iccProfile != null;
+  image = transform(image);
+  if (image.numFrames != 1) _fail(ConversionError.unsupportedImage);
   final width = image.width;
   final height = image.height;
-  final profile = declaredProfile || image.iccProfile != null;
+  _checkSize(width, height);
   final transparency = _hasTransparency(image);
   final flattened = options.format == CompressionFormat.jpeg && transparency;
   if (flattened && options.jpegMatte != ConversionMatte.white) {
@@ -283,6 +293,7 @@ _prepare(Uint8List input, ConversionOptions options) {
       width: width,
       height: height,
       sourceFormat: source,
+      options: options,
       transparency: transparency,
       flattened: flattened,
       profile: profile,
@@ -299,14 +310,36 @@ _prepare(Uint8List input, ConversionOptions options) {
 /// original is never edited, and no successful result is returned until the
 /// new format and its raster have both been reopened.
 ConversionResult convertImage(Uint8List input, ConversionOptions options) {
+  _validateOptions(options);
+  return transformCheckedRaster(
+    input,
+    optionsFor: (_) => options,
+    transform: (image) => image,
+  );
+}
+
+void _validateOptions(ConversionOptions options) {
   if (options.format != CompressionFormat.png &&
       (options.quality < 1 || options.quality > 100)) {
     _fail(ConversionError.invalidOptions);
   }
+}
+
+/// Internal worker helper for trusted photo transforms. [transform] receives a
+/// bounded, already orientation-correct still image and may modify it. It must
+/// return another bounded still image; its typed validation errors propagate.
+/// No user-provided functions, metadata, or original bytes are passed through
+/// to the final output.
+ConversionResult transformCheckedRaster(
+  Uint8List input, {
+  required ConversionOptions Function(CompressionFormat source) optionsFor,
+  required img.Image Function(img.Image source) transform,
+}) {
   if (input.lengthInBytes > compressorMaxInputBytes) {
     _fail(ConversionError.inputTooLarge);
   }
-  final made = _prepare(input, options);
+  final made = _prepare(input, optionsFor, transform);
+  final options = made.options;
   try {
     if (_format(made.bytes) != options.format) {
       _fail(ConversionError.outputVerificationFailed);

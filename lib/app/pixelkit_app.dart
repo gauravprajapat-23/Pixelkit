@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
+import '../features/catalog/home_tools_panel.dart';
 import '../features/catalog/tool_catalog.dart';
 import '../features/compressor/compressor_screen.dart';
 import '../features/converter/converter_screen.dart';
 import '../features/resizer/resizer_screen.dart';
 import '../features/history/history_panel.dart';
+import '../features/geometry/crop_screen.dart';
+import '../features/geometry/rotate_screen.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
 
@@ -191,46 +194,72 @@ class _Page extends StatelessWidget {
   final bool showReviewTools;
   final AppExportHistory history;
 
+  static const _reviewTools = <CatalogTool>[
+    CatalogTool(
+      id: 'image-compressor',
+      label: 'Image Compressor',
+      category: CatalogCategory.photo,
+      aliases: ['reduce size', 'kb', 'shrink'],
+      icon: Icons.photo_size_select_large_outlined,
+    ),
+    CatalogTool(
+      id: 'image-resizer',
+      label: 'Image Resizer',
+      category: CatalogCategory.photo,
+      aliases: ['width', 'height', 'pixels', 'aspect ratio'],
+      icon: Icons.aspect_ratio,
+    ),
+    CatalogTool(
+      id: 'image-converter',
+      label: 'Image Converter',
+      category: CatalogCategory.photo,
+      aliases: ['change format', 'jpg', 'jpeg', 'png', 'webp'],
+      icon: Icons.swap_horiz,
+    ),
+    CatalogTool(
+      id: 'crop-photo',
+      label: 'Crop Photo',
+      category: CatalogCategory.photo,
+      aliases: ['crop', 'frame', 'square', 'aspect'],
+      icon: Icons.crop,
+    ),
+    CatalogTool(
+      id: 'rotate-flip',
+      label: 'Rotate & Flip',
+      category: CatalogCategory.photo,
+      aliases: ['rotate', 'flip', 'mirror', 'orientation'],
+      icon: Icons.rotate_right,
+    ),
+  ];
+  static const _recents = SharedPreferencesCatalogRecents();
+
+  Future<void> _openTool(BuildContext context, CatalogTool tool) async {
+    final editor = switch (tool.id) {
+      'image-compressor' => CompressorScreen(history: history),
+      'image-resizer' => ResizerScreen(history: history),
+      'image-converter' => ConverterScreen(history: history),
+      'crop-photo' => CropScreen(history: history),
+      'rotate-flip' => RotateScreen(history: history),
+      _ => null,
+    };
+    if (editor == null) return;
+    final route = Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => editor));
+    try {
+      await _recents.record(tool.id);
+    } on Object {
+      // Storage availability is not required to open a working tool.
+    }
+    await route;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (section == _Section.tools && showReviewTools) {
       return SafeArea(
         child: ToolCatalog(
-          tools: const [
-            CatalogTool(
-              id: 'image-compressor',
-              label: 'Image Compressor',
-              category: CatalogCategory.photo,
-              aliases: ['reduce size', 'kb', 'shrink'],
-              icon: Icons.photo_size_select_large_outlined,
-            ),
-            CatalogTool(
-              id: 'image-resizer',
-              label: 'Image Resizer',
-              category: CatalogCategory.photo,
-              aliases: ['width', 'height', 'pixels', 'aspect ratio'],
-              icon: Icons.aspect_ratio,
-            ),
-            CatalogTool(
-              id: 'image-converter',
-              label: 'Image Converter',
-              category: CatalogCategory.photo,
-              aliases: ['change format', 'jpg', 'jpeg', 'png', 'webp'],
-              icon: Icons.swap_horiz,
-            ),
-          ],
-          onOpen: (tool) {
-            final editor = switch (tool.id) {
-              'image-compressor' => CompressorScreen(history: history),
-              'image-resizer' => ResizerScreen(history: history),
-              'image-converter' => ConverterScreen(history: history),
-              _ => null,
-            };
-            if (editor != null) {
-              Navigator.of(context)
-                  .push<void>(MaterialPageRoute(builder: (_) => editor));
-            }
-          },
+          tools: _reviewTools,
+          onOpen: (tool) => _openTool(context, tool),
         ),
       );
     }
@@ -247,6 +276,12 @@ class _Page extends StatelessWidget {
           ],
           const SizedBox(height: 20),
           switch (section) {
+            _Section.home when showReviewTools => HomeToolsPanel(
+              tools: _reviewTools,
+              recents: _recents,
+              onBrowseTools: onTools,
+              onOpen: (tool) => _openTool(context, tool),
+            ),
             _Section.home => _Panel(
               icon: Icons.auto_awesome_outlined,
               title: 'Your offline workspace',
