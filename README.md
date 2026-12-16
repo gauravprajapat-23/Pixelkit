@@ -31,9 +31,8 @@ The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR dec
 
 ## Tool review
 
-Image Compressor, Image Resizer, Image Converter, Crop Photo, Rotate & Flip, Watermark, Photo Filters, Passport Photo and Images to PDF are available only in a debug session with the
-`PIXELKIT_TOOL_PREVIEW=true` Dart define. They process real JPEG, PNG and WebP
-files locally, use Android's picker, verify the written SAF destination or API 29+ gallery output
+Image Compressor, Image Resizer, Image Converter, Crop Photo, Rotate & Flip, Watermark, Photo Filters, Passport Photo, Images to PDF and QR Generator are available only in a debug session with the
+`PIXELKIT_TOOL_PREVIEW=true` Dart define. Image tools process JPEG, PNG and WebP files locally. Save-capable tools use Android's picker, verify the written SAF destination or API 29+ gallery output
 before saying Saved, and hand shares to Android's chooser. Opening the chooser
 does not mean the file was delivered. No files are processed on a server.
 
@@ -42,4 +41,4 @@ For host verification use `flutter pub get`, then `dart pub get` inside
 from the root. Host tests do not validate actual device providers or share targets.
 Images to PDF uses [these pinned offline dependencies](docs/PK-P04_PDF_DEPENDENCIES.md). Android packaging is deferred. History records only verified saves and never
 deletes files. Opening a past SAF export can depend on current provider access.
-See the [tracker](DEVELOPMENT_TRACKER.md) for remaining device checks and work.
+See the [tracker](DEVELOPMENT_TRACKER.md) for remaining device checks and work. PDF intake/range checks are foundations only; Merge and Split are not yet in the catalog.

@@ -148,6 +148,15 @@ void main() {
     await tester.tap(find.text('Images to PDF'));
     await tester.pumpAndSettle();
     expect(find.text('One photo per page'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'barcode');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('QR Generator'));
+    await tester.tap(find.text('QR Generator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn text or a link into a QR code'), findsOneWidget);
   });
 
   testWidgets('wide devices get a navigation rail and theme selection works', (

@@ -397,6 +397,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.3"
+  qr_gen:
+    dependency: "direct main"
+    description:
+      name: qr_gen
+      sha256: "54d1c093442fe061dc8b797c45114dc688fac3b01f3331f3605134f33b14cf7c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   record_use:
     dependency: transitive
     description:

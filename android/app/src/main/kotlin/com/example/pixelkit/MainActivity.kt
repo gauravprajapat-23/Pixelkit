@@ -6,12 +6,14 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var fileInput: PixelFileInput? = null
+    private var pdfInput: PixelPdfInput? = null
     private var fileExport: PixelFileExport? = null
     private var exportHistory: PixelExportHistory? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         fileInput = PixelFileInput(this, flutterEngine.dartExecutor.binaryMessenger)
+        pdfInput = PixelPdfInput(this, flutterEngine.dartExecutor.binaryMessenger)
         fileExport = PixelFileExport(this, flutterEngine.dartExecutor.binaryMessenger)
         exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
     }
@@ -21,6 +23,8 @@ class MainActivity : FlutterActivity() {
         exportHistory = null
         fileExport?.close()
         fileExport = null
+        pdfInput?.close()
+        pdfInput = null
         fileInput?.close()
         fileInput = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -29,6 +33,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Receives results from Android's system file selectors")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (fileInput?.onActivityResult(requestCode, resultCode, data) != true &&
+            pdfInput?.onActivityResult(requestCode, resultCode, data) != true &&
             fileExport?.onActivityResult(requestCode, resultCode, data) != true) {
             super.onActivityResult(requestCode, resultCode, data)
         }
