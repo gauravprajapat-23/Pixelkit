@@ -20,6 +20,7 @@ void main() {
       );
       expect(find.text('This build does not show ads.'), findsOneWidget);
       expect(find.textContaining('Clearing History'), findsOneWidget);
+      expect(find.textContaining('SDK can start'), findsNothing);
     });
   }
 
@@ -35,6 +36,7 @@ void main() {
     await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.text('This build does not show ads.'), findsOneWidget);
+    expect(find.textContaining('SDK can start'), findsOneWidget);
     expect(find.textContaining('can contact Google'), findsOneWidget);
     expect(find.textContaining('do not require these tools'), findsOneWidget);
   });

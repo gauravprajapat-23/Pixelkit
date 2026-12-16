@@ -68,9 +68,10 @@ class SettingsInfo extends StatelessWidget {
                 'source files or extracted text in History.',
             'This build does not show ads.',
             if (hasTestAds)
-              'The optional Test ads tools can contact Google when you '
-                  'check consent or load a sample. Editing and exporting '
-                  'files do not require these tools.',
+              'In this opt-in debug build, the Google ads SDK can start when '
+                  'PixelKit opens. The optional Test ads tools can contact Google '
+                  'when you check consent or load a sample. Editing and '
+                  'exporting files do not require these tools.',
             if (hasOcr)
               'Text from Image uses a bundled Google ML Kit Latin model. '
                   'Recognition is designed to run on device. The SDK may '
