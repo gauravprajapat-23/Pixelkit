@@ -13,6 +13,11 @@ import 'image_pdf_engine.dart';
 
 const _maximumImages = imagePdfMaxPages;
 const _maximumSourceBytes = imagePdfMaxInputBytes;
+typedef ImagePdfWorker = Future<ImagePdfResult> Function(
+  List<String> paths,
+  ImagePdfSettings settings,
+);
+
 typedef _Result = ({StagedExport file, int pages, int bytes});
 
 Future<ImagePdfResult> _runInWorker(
@@ -43,10 +48,12 @@ class ImagePdfScreen extends StatefulWidget {
     this.input = const FileInput(),
     this.export = const FileExport(),
     this.history,
+    this.worker = _runInWorker,
   });
   final FileInput input;
   final FileExport export;
   final AppExportHistory? history;
+  final ImagePdfWorker worker;
 
   @override
   State<ImagePdfScreen> createState() => _ImagePdfScreenState();
@@ -60,6 +67,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
   bool _landscape = false;
   bool _picking = false;
   bool _exporting = false;
+  bool _cancelling = false;
   bool _offerLocal = false;
   JobHandle<_Result>? _job;
   _Result? _result;
@@ -199,10 +207,11 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
       landscape: _landscape,
     );
     final export = widget.export;
+    final worker = widget.worker;
     final job = _jobs.submit<_Result>((context) async {
       final ImagePdfResult data;
       try {
-        data = await _runInWorker(paths, options);
+        data = await worker(paths, options);
       } on ImagePdfException catch (e) {
         throw JobException(switch (e.code) {
           ImagePdfError.unsupportedImage ||
@@ -227,12 +236,14 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
     });
     setState(() {
       _job = job;
+      _cancelling = false;
       _problem = null;
     });
     final outcome = await job.result;
     if (!mounted) return;
     setState(() {
       _job = null;
+      _cancelling = false;
       switch (outcome) {
         case JobSuccess<_Result>(:final value):
           _dropResult();
@@ -481,8 +492,15 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
               const SizedBox(height: 12),
               if (_job != null) ...[
                 const LinearProgressIndicator(),
+                if (_cancelling) const _CancellationNotice(),
                 TextButton(
-                  onPressed: () => _job?.cancel(),
+                  onPressed: _cancelling
+                      ? null
+                      : () {
+                          if (_job?.cancel() == true) {
+                            setState(() => _cancelling = true);
+                          }
+                        },
                   child: const Text('Cancel PDF'),
                 ),
               ] else
@@ -513,6 +531,17 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
           ],
         ),
       ),
+    ),
+  );
+}
+
+class _CancellationNotice extends StatelessWidget {
+  const _CancellationNotice();
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: const Text(
+      'Cancelling… waiting for the current processing step to finish.',
     ),
   );
 }

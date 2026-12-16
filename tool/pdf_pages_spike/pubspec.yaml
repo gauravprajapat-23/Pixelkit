@@ -1,0 +1,10 @@
+name: pixelkit_pdf_pages_spike
+description: Isolated PixelKit PDF import/assembly proof for desktop developer QA; not an application dependency.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  pdfrx_engine: 0.10.7

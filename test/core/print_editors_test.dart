@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pixelkit/features/image_pdf/image_pdf_screen.dart';
+import 'package:pixelkit/features/image_pdf/image_pdf_engine.dart';
 import 'package:pixelkit/features/passport/passport_screen.dart';
 
 void main() {
@@ -185,4 +187,51 @@ void main() {
     expect(source.readAsBytesSync(), orderedEquals(original));
     expect(other.readAsBytesSync(), orderedEquals(secondBytes));
   });
+
+  testWidgets(
+    'accepted PDF cancellation is announced and never stages output',
+    (tester) async {
+      final held = Completer<ImagePdfResult>();
+      var workerStarts = 0;
+      await launch(
+        tester,
+        ImagePdfScreen(
+          worker: (_, _) {
+            workerStarts++;
+            return held.future;
+          },
+        ),
+      );
+      await tap(tester, 'Choose photos');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Create PDF');
+      expect(workerStarts, 1);
+      await tap(tester, 'Cancel PDF');
+      expect(find.textContaining('Cancelling…'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Cancel PDF'))
+            .onPressed,
+        isNull,
+      );
+      expect(allocations, 0);
+
+      held.complete(
+        ImagePdfResult(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          pageCount: 2,
+          widthPt: 595,
+          heightPt: 842,
+          originalBytes: 100,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('PDF creation cancelled. Your photos are unchanged.'),
+        findsOneWidget,
+      );
+      expect(find.text('PDF ready'), findsNothing);
+      expect(allocations, 0);
+    },
+  );
 }

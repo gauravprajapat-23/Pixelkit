@@ -7,6 +7,7 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private var fileInput: PixelFileInput? = null
     private var pdfInput: PixelPdfInput? = null
+    private var videoInput: PixelVideoInput? = null
     private var fileExport: PixelFileExport? = null
     private var exportHistory: PixelExportHistory? = null
 
@@ -14,6 +15,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         fileInput = PixelFileInput(this, flutterEngine.dartExecutor.binaryMessenger)
         pdfInput = PixelPdfInput(this, flutterEngine.dartExecutor.binaryMessenger)
+        videoInput = PixelVideoInput(this, flutterEngine.dartExecutor.binaryMessenger)
         fileExport = PixelFileExport(this, flutterEngine.dartExecutor.binaryMessenger)
         exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
     }
@@ -23,6 +25,8 @@ class MainActivity : FlutterActivity() {
         exportHistory = null
         fileExport?.close()
         fileExport = null
+        videoInput?.close()
+        videoInput = null
         pdfInput?.close()
         pdfInput = null
         fileInput?.close()
@@ -34,6 +38,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (fileInput?.onActivityResult(requestCode, resultCode, data) != true &&
             pdfInput?.onActivityResult(requestCode, resultCode, data) != true &&
+            videoInput?.onActivityResult(requestCode, resultCode, data) != true &&
             fileExport?.onActivityResult(requestCode, resultCode, data) != true) {
             super.onActivityResult(requestCode, resultCode, data)
         }
