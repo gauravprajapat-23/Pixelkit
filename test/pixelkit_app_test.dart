@@ -57,6 +57,25 @@ void main() {
     expect(find.text('No exports yet'), findsOneWidget);
   });
 
+  testWidgets('review route opens a separate compressor editor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: PixelKitApp(enableToolPreview: true)),
+    );
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View tools'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Image Compressor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose photo'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Open Image Compressor'), findsOneWidget);
+  });
+
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,
   ) async {

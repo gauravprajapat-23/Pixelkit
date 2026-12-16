@@ -28,3 +28,17 @@ python verify_qr.py /tmp/pixelkit-photo-output
 ```
 
 The PDF/video checks require Poppler and FFmpeg with libx264. Independent QR decoding uses Pillow and Linux libzbar. These are development oracles only and are not bundled with Android. Do not enable GitHub Actions, deploy or publish from this branch without authorization.
+
+## First tool review
+
+Image Compressor is available only in a debug session with the
+`PIXELKIT_TOOL_PREVIEW=true` Dart define. It processes real JPEG, PNG and WebP
+files locally, uses Android's picker, verifies the written SAF destination
+before saying Saved, and hands shares to Android's chooser. Opening the chooser
+does not mean the file was delivered. No files are processed on a server.
+
+For host verification use `flutter pub get`, then `dart pub get` inside
+`tool/photo_qr`, then `flutter analyze --no-pub` and `flutter test --no-pub`
+from the root. Host tests do not validate actual device providers or share targets.
+Android packaging is deferred. See the [tracker](DEVELOPMENT_TRACKER.md) for
+unfinished tasks, including saved history wiring and MediaStore.

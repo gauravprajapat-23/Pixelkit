@@ -26,6 +26,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <provider
+            android:name=".PixelShareProvider"
+            android:authorities="${applicationId}.pixelshare"
+            android:exported="false"
+            android:grantUriPermissions="false">
+            <grant-uri-permission android:pathPrefix="/v1/" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

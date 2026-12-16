@@ -187,8 +187,9 @@ CompressionResult compressImage(Uint8List input, CompressionOptions options) {
       (target != null && target < 1)) {
     _fail(CompressionError.invalidOptions);
   }
-  if (input.length > compressorMaxInputBytes)
+  if (input.length > compressorMaxInputBytes) {
     _fail(CompressionError.inputTooLarge);
+  }
   final format = _sniff(input);
   final declaredProfile = _inspect(input, format);
   var raster = _decode(input, format);
@@ -234,8 +235,9 @@ CompressionResult compressImage(Uint8List input, CompressionOptions options) {
         if (fits) break;
       }
     }
-    if (_sniff(output) != format)
+    if (_sniff(output) != format) {
       _fail(CompressionError.outputVerificationFailed);
+    }
     _inspect(output, format);
     final reopened = _decode(output, format);
     if (reopened.width != raster.width || reopened.height != raster.height) {

@@ -41,14 +41,14 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop PDF/video reference fixtures verified; Android and OCR pending |
 | PK-P00-07 | Commercial/license review | P00-01 | Record exact SDK, codec, tools, model, fixture and transitive notices; exclude unapproved assets | In progress |
 | PK-P00-08 | Device matrix and production identity | P00-01 | API 26 low-memory, API 33+, current API midrange, tablet/landscape and Android 16KB; owner-approved app ID | Pending; proposed com.pixelkit.studio is not confirmed |
-| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | In progress: approved violet theme, Google-independent onboarding and four-tab shell; 5 Flutter host checks pass, including 320px at 2× scale and wide navigation rail. Editor routes and device acceptance pending. |
+| PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | 6 Flutter checks pass for shell, navigation and separate debug editor, including 320px at 2× text. Device/TalkBack pending. |
 | PK-P01-02 | Home, catalog and favorites | P01-01 | Search, recent, favorites and six categories; no unreleased or nonfunctional tool actions | Pending |
 | PK-P01-03 | Settings and preferences | P01-01 | Persist theme/locale/favorites; usable help/privacy/license and supported model/consent settings | In progress: theme and onboarding persist; locale, favorites and later settings pending |
 | PK-P02-01 | Photo Picker/SAF and file guards | P00-03, P01 | MIME sniffing, extension disagreement, size and decoded limits; cancellation/denial and distinct unavailable provider or expired URI recovery | Image slice: 10 Flutter channel + 19 JVM policy checks pass; Kotlin compiles against Android API 36. Non-image intake and physical-device picker/provider cases pending. |
 | PK-P02-02 | Typed jobs and workers | P02-01 | Typed definitions/requests/results/errors; bounded concurrency, progress, cancellation and duplicate completion tests | Verified scheduler: 12 tests pass (FIFO, caps, cancellation, typed failures, monotonic progress, cleanup and exactly-once terminal results). Isolated compressor wiring tracked with T01. |
-| PK-P02-03 | Verified cache, output and sharing | P02-02 | Verify staged file; MediaStore pending on API 29+; SAF for API 26–28 and chosen documents; verify destination before success; safe cleanup and retry; share/reopen | Pending |
+| PK-P02-03 | Verified cache, output and sharing | P02-02 | Verify staged file; MediaStore pending on API 29+; SAF for API 26–28 and chosen documents; verify destination before success; safe cleanup and retry; share/reopen | SAF save with read-back SHA-256 and real share chooser implemented and Kotlin compiled. 7 channel tests and 1 editor scenario pass. MediaStore path, reopening, optional persisted grants and real providers pending. |
 | PK-P02-04 | Local history | P02-03 | Bounded versioned JSON using actual saved URI and display name; no successful save entry on cancellation or failure; startup cleanup and missing output UX; no source URI or OCR content by default | In progress: 6 local JSON tests pass (actual metadata, idempotency, trim, clear, interruption, corruption/recovery); Android export integration and missing output UX pending |
-| PK-P03-01 | Photo editor and result UI | P02 | Controls, preview parity including EXIF, undo/reset and accessible save/share | Pending |
+| PK-P03-01 | Photo editor and result UI | P02 | Controls, preview parity including EXIF, undo/reset and accessible save/share | Compressor review editor implemented: actual preview, quality/target, reset, cancellation, export retry. Automated PNG path passed; other editors, full orientation/device review pending. |
 | PK-P04-01 | Document intake and page integrity | P02 | Bounded input, corrupt/encrypted rejection and independent output validation | Pending |
 | PK-P05-01 | Native media/OCR bridge | P02 | Typed capability probe, background processing, typed failures and no sensitive logs | Pending |
 | PK-P06-01 | Test ads and UMP | P01-03, P02 | Debug/release IDs separate, consent/privacy controls and offline/no-fill behavior verified | Pending |
@@ -65,7 +65,7 @@ Each tool requires P02 and the matching batch, validated input/capabilities, pre
 
 | ID | Tool | Dependencies | Acceptance | Status |
 |---|---|---|---|---|
-| PK-T01 | Image compressor | PK-P02, PK-P03 | Adjustable quality; show original/output bytes; report when target cannot be met | In progress: real JPEG/PNG/WebP host codec; 5 content tests pass. Android editor, share/save/history integration and performance/device acceptance pending. |
+| PK-T01 | Image compressor | PK-P02, PK-P03 | Adjustable quality; show original/output bytes; report when target cannot be met | Functional debug preview: JPEG/PNG/WebP codec with isolate worker and verified SAF save/share. 5 codec + 1 editor tests pass. History, MediaStore, 12 MP performance and Android acceptance pending; hidden from release catalog. |
 | PK-T02 | Image resizer | PK-P02, PK-P03 | Pixel dimensions and aspect lock; validate bounds | Pending; no implementation or device evidence |
 | PK-T03 | Image converter | PK-P02, PK-P03 | JPEG/PNG/WebP; explain transparency loss; correct MIME | Pending; no implementation or device evidence |
 | PK-T04 | Crop | PK-P02, PK-P03 | Free and preset ratios; accurate preview/export | Pending; no implementation or device evidence |
@@ -145,3 +145,9 @@ Each tool requires P02 and the matching batch, validated input/capabilities, pre
 - Confirm production package ID, branding, upload signing, ad IDs and privacy-policy URL. No credentials in Git. No real ads or Play submission without authorization.
 - Recheck [Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878); confirm native 16 KB compatibility and dependency/model licenses with exact release-pinned versions.
 - Revenue is not guaranteed. Optional analytics requires its own privacy review.
+
+## Host verification for the first real tool
+
+- Flutter 3.50.3: `flutter analyze --no-pub` passed without issues, and `flutter test --no-pub` passed all 47 cases. The editor test uses a real PNG and actual codec worker, with mocked Android channels for selected file, destination cancel/error/retry and chooser. It byte-checks the unchanged original.
+- Android Kotlin entry point, picker, SAF and share provider compiled together against API 36, the Flutter embedding and AndroidX Lifecycle; 19 additional JVM image-intake policy assertions passed. This does not exercise a phone or produce an APK.
+- Next: `PK-P02-03/04` MediaStore, saved URI reopening and connected history; then `PK-T02` Image Resizer and the remaining Photo tools. Continue using tests without APK packaging until the final stage.

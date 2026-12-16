@@ -84,18 +84,16 @@ final class FileInputFailure implements Exception {
 }
 
 final class FileInput {
-  const FileInput({
-    MethodChannel channel = const MethodChannel('pixelkit/file_input'),
-  }) : _channel = channel;
+  const FileInput({this.channel = const MethodChannel('pixelkit/file_input')});
 
-  final MethodChannel _channel;
+  final MethodChannel channel;
 
   /// Opens Android's system selector. Cancellation returns null.
   ///
   /// When [localOnly] is true, request a local-only document provider.
   Future<ImportedImage?> pickImage({bool localOnly = false}) async {
     try {
-      final result = await _channel.invokeMapMethod<String, Object?>(
+      final result = await channel.invokeMapMethod<String, Object?>(
         'pickImage',
         {'localOnly': localOnly},
       );
@@ -116,9 +114,9 @@ final class FileInput {
   }
 
   /// Cancel an in-flight import. Android owns the system selector itself.
-  Future<void> cancel() => _channel.invokeMethod<void>('cancel');
+  Future<void> cancel() => channel.invokeMethod<void>('cancel');
 
   /// Release only this app's imported copy.
   Future<void> release(ImportedImage image) =>
-      _channel.invokeMethod<void>('release', {'token': image.token});
+      channel.invokeMethod<void>('release', {'token': image.token});
 }

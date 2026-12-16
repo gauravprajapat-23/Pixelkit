@@ -1,11 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/compressor/compressor_screen.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
 
 class PixelKitApp extends ConsumerStatefulWidget {
-  const PixelKitApp({super.key});
+  const PixelKitApp({
+    super.key,
+    this.enableToolPreview = const bool.fromEnvironment(
+      'PIXELKIT_TOOL_PREVIEW',
+    ),
+  });
+
+  /// Host/device review switch only. Release builds never expose unaccepted tools.
+  final bool enableToolPreview;
 
   @override
   ConsumerState<PixelKitApp> createState() => _PixelKitAppState();
@@ -96,6 +106,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 theme: session.appearance,
                 persistent: session.persistent,
                 onTools: () => select(_Section.tools.index),
+                showCompressor: kDebugMode && widget.enableToolPreview,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
             ),
@@ -162,12 +173,14 @@ class _Page extends StatelessWidget {
     required this.persistent,
     required this.onTheme,
     required this.onTools,
+    required this.showCompressor,
   });
   final _Section section;
   final ThemeMode theme;
   final bool persistent;
   final ValueChanged<ThemeMode> onTheme;
   final VoidCallback onTools;
+  final bool showCompressor;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -188,6 +201,17 @@ class _Page extends StatelessWidget {
               onPressed: onTools,
               style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
               child: const Text('View tools'),
+            ),
+          ),
+          _Section.tools when showCompressor => _Panel(
+            icon: Icons.photo_size_select_large_outlined,
+            title: 'Image Compressor',
+            description: 'Reduce the size of a JPEG, PNG or WebP image. Development preview.',
+            action: FilledButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const CompressorScreen()),
+              ),
+              child: const Text('Open Image Compressor'),
             ),
           ),
           _Section.tools => const _Panel(
