@@ -28,8 +28,8 @@ States: Verified only with recorded evidence for the exact criterion; In progres
 | PK-P00-02 | Traceability tracker | P00-01 | 13 phase rows, 56 tool rows, 15 QA rows, gate and status for each | Verified by structural count; DEVELOPMENT_TRACKER.md |
 | PK-P00-03 | Flutter baseline and dependency lock | P00-01 | Android dev build with min API 26, tested SDK and pinned dependencies; no broad storage or backend | In progress |
 | PK-P00-04 | Photo/QR feasibility | P00-01 | Format, alpha, orientation, limits and independent QR roundtrip verified | In progress; bench and device checks pending |
-| PK-P00-05 | PDF feasibility | P00-01 | Order/count/text/rotation preserved; corrupt and encrypted inputs rejected | In progress; bench and device checks pending |
-| PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | In progress; bench and device checks pending |
+| PK-P00-05 | PDF feasibility | P00-01 | Order/count/text/rotation preserved; corrupt and encrypted inputs rejected | Desktop reference verified; Android adapter/device pending |
+| PK-P00-06 | Media/OCR feasibility | P00-01 | Playable H.264/AAC MP4, unsupported codec rejected, bundled OCR offline | Desktop Media3 reference fixtures verified; Android and OCR pending |
 | PK-P00-07 | Commercial/license review | P00-01 | Record exact SDK, codec, tools, model, fixture and transitive notices; exclude unapproved assets | In progress |
 | PK-P00-08 | Device matrix and production identity | P00-01 | API 26 low-memory, API 33+, current API midrange, tablet/landscape and Android 16KB; owner-approved app ID | Pending; proposed com.pixelkit.studio is not confirmed |
 | PK-P01-01 | Material 3, navigation and onboarding | P00-03 | Violet light/dark, four tabs, separate editor, skip/start, no login or permission prompt; accessible focus, 48dp targets and large text | Pending |
