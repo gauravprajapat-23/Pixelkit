@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// These opt-in source roots exist only in debug. Keep the normal and release
+// dependency graphs unchanged so an untested backend cannot ship by default.
+val enableNativeVideoPreview = providers.gradleProperty("pixelkit.dev.video")
+    .map { it == "true" }.orElse(false)
+val enableNativeOcrPreview = providers.gradleProperty("pixelkit.dev.ocr")
+    .map { it == "true" }.orElse(false)
+
 android {
     namespace = "com.example.pixelkit"
     compileSdk = 36
@@ -29,12 +36,34 @@ android {
         versionName = flutter.versionName
     }
 
+    sourceSets.named("debug") {
+        if (enableNativeVideoPreview.get()) {
+            kotlin.srcDir("src/nativeVideo/kotlin")
+            kotlin.srcDir(rootProject.file("../tool/media3_spike"))
+        }
+        if (enableNativeOcrPreview.get()) {
+            kotlin.srcDir(rootProject.file("../tool/ocr_spike"))
+        }
+    }
+
 }
 
 // Keep Play-ready output disabled until the package and signing are approved.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
         variant.enable = false
+    }
+}
+
+dependencies {
+    if (enableNativeVideoPreview.get()) {
+        add("debugImplementation", "androidx.media3:media3-transformer:1.11.1")
+        add("debugImplementation", "androidx.media3:media3-effect:1.11.1")
+    }
+    if (enableNativeOcrPreview.get()) {
+        // Bundled Latin model; never substitute Play Services' remote model.
+        add("debugImplementation", "com.google.mlkit:text-recognition:16.0.1")
+        add("debugImplementation", "androidx.exifinterface:exifinterface:1.4.2")
     }
 }
 

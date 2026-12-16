@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/history/app_export_history.dart';
+import '../core/services/video_edit_service.dart';
 import '../features/catalog/home_tools_panel.dart';
 import '../features/catalog/tool_catalog.dart';
 import '../features/compressor/compressor_screen.dart';
 import '../features/converter/converter_screen.dart';
 import '../features/resizer/resizer_screen.dart';
 import '../features/history/history_panel.dart';
+import '../features/ocr/ocr_screen.dart';
+import '../features/video/video_editor_screen.dart';
 import '../features/qr_generator/qr_generator_screen.dart';
 import '../features/passport/passport_screen.dart';
 import '../features/image_pdf/image_pdf_screen.dart';
@@ -16,6 +19,7 @@ import '../features/geometry/crop_screen.dart';
 import '../features/watermark/watermark_screen.dart';
 import '../features/filters/filter_screen.dart';
 import '../features/geometry/rotate_screen.dart';
+import 'native_preview_capabilities.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
 
@@ -49,6 +53,40 @@ enum _Section {
 class _PixelKitAppState extends ConsumerState<PixelKitApp> {
   _Section _section = _Section.home;
   final _history = AppExportHistory();
+
+  NativePreviewCapabilities _native = const NativePreviewCapabilities();
+  int _probeVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _probeNativeModules();
+  }
+
+  @override
+  void didUpdateWidget(covariant PixelKitApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enableToolPreview != oldWidget.enableToolPreview) {
+      _native = const NativePreviewCapabilities();
+      _probeNativeModules();
+    }
+  }
+
+  Future<void> _probeNativeModules() async {
+    final version = ++_probeVersion;
+    if (!kDebugMode || !widget.enableToolPreview) return;
+    final registered = await NativePreviewCapabilities.read();
+    final supportedVideo =
+        registered.video && await const VideoEditService().available();
+    if (mounted && version == _probeVersion) {
+      setState(
+        () => _native = NativePreviewCapabilities(
+          video: supportedVideo,
+          ocr: registered.ocr,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +159,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 persistent: session.persistent,
                 onTools: () => select(_Section.tools.index),
                 showReviewTools: kDebugMode && widget.enableToolPreview,
+                native: _native,
                 history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
@@ -189,6 +228,7 @@ class _Page extends StatelessWidget {
     required this.onTheme,
     required this.onTools,
     required this.showReviewTools,
+    required this.native,
     required this.history,
   });
   final _Section section;
@@ -197,6 +237,7 @@ class _Page extends StatelessWidget {
   final ValueChanged<ThemeMode> onTheme;
   final VoidCallback onTools;
   final bool showReviewTools;
+  final NativePreviewCapabilities native;
   final AppExportHistory history;
 
   static const _reviewTools = <CatalogTool>[
@@ -271,6 +312,33 @@ class _Page extends StatelessWidget {
       icon: Icons.qr_code,
     ),
   ];
+  List<CatalogTool> get _availableReviewTools => [
+    ..._reviewTools,
+    if (native.ocr)
+      const CatalogTool(
+        id: 'ocr',
+        label: 'Text from Image',
+        category: CatalogCategory.creator,
+        aliases: ['OCR', 'recognize Latin text', 'copy image text'],
+        icon: Icons.text_snippet_outlined,
+      ),
+    if (native.video) ...const [
+      CatalogTool(
+        id: 'video-trim',
+        label: 'Trim Video',
+        category: CatalogCategory.video,
+        aliases: ['cut MP4', 'edit range'],
+        icon: Icons.content_cut,
+      ),
+      CatalogTool(
+        id: 'video-compress',
+        label: 'Compress Video',
+        category: CatalogCategory.video,
+        aliases: ['smaller MP4', 'bitrate', 'resolution'],
+        icon: Icons.video_settings_outlined,
+      ),
+    ],
+  ];
   static const _recents = SharedPreferencesCatalogRecents();
 
   Future<void> _openTool(BuildContext context, CatalogTool tool) async {
@@ -285,6 +353,15 @@ class _Page extends StatelessWidget {
       'passport-photo' => PassportScreen(history: history),
       'images-to-pdf' => ImagePdfScreen(history: history),
       'qr-generator' => QrGeneratorScreen(history: history),
+      'ocr' when native.ocr => OcrScreen(history: history),
+      'video-trim' when native.video => VideoEditorScreen(
+        tool: VideoTool.trim,
+        history: history,
+      ),
+      'video-compress' when native.video => VideoEditorScreen(
+        tool: VideoTool.compress,
+        history: history,
+      ),
       _ => null,
     };
     if (editor == null) return;
@@ -303,7 +380,7 @@ class _Page extends StatelessWidget {
     if (section == _Section.tools && showReviewTools) {
       return SafeArea(
         child: ToolCatalog(
-          tools: _reviewTools,
+          tools: _availableReviewTools,
           onOpen: (tool) => _openTool(context, tool),
         ),
       );
@@ -322,7 +399,7 @@ class _Page extends StatelessWidget {
           const SizedBox(height: 20),
           switch (section) {
             _Section.home when showReviewTools => HomeToolsPanel(
-              tools: _reviewTools,
+              tools: _availableReviewTools,
               recents: _recents,
               onBrowseTools: onTools,
               onOpen: (tool) => _openTool(context, tool),

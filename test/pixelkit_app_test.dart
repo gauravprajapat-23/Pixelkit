@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +159,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Turn text or a link into a QR code'), findsOneWidget);
   });
+
+  testWidgets(
+    'native review tools need registration and device video capabilities',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const flag = MethodChannel('pixelkit/native_preview');
+      const video = MethodChannel('pixelkit/video_edit');
+      var ready = false;
+      messenger.setMockMethodCallHandler(
+        flag,
+        (_) async => {'ocr': true, 'video': true},
+      );
+      messenger.setMockMethodCallHandler(video, (_) async => ready);
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(flag, null);
+        messenger.setMockMethodCallHandler(video, null);
+      });
+
+      Future<void> openCatalog({required Key key, required bool review}) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: key,
+            child: PixelKitApp(enableToolPreview: review),
+          ),
+        );
+        await tester.tap(find.text('Get started'));
+        await tester.pumpAndSettle();
+        final browse = find.text(review ? 'All tools' : 'View tools');
+        await tester.ensureVisible(browse);
+        await tester.tap(browse);
+        await tester.pumpAndSettle();
+      }
+
+      await openCatalog(key: const ValueKey(1), review: false);
+      expect(find.text('No tools released in this build'), findsOneWidget);
+      await openCatalog(key: const ValueKey(2), review: true);
+      await tester.enterText(find.byType(TextField), 'video');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching tools'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Latin');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Text from Image'));
+      await tester.tap(find.text('Text from Image'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Text from Image'), findsOneWidget);
+
+      ready = true;
+      await openCatalog(key: const ValueKey(3), review: true);
+      await tester.enterText(find.byType(TextField), 'cut mp4');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Trim Video'));
+      await tester.tap(find.text('Trim Video'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose MP4'), findsOneWidget);
+    },
+  );
 
   testWidgets('wide devices get a navigation rail and theme selection works', (
     tester,

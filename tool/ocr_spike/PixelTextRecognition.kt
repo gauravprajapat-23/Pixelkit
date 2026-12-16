@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 internal class PixelTextRecognition(
     context: Context,
     messenger: BinaryMessenger,
-) {
+) : AutoCloseable {
     private val storage = File(context.applicationContext.cacheDir, "pixelkit_input")
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -49,6 +49,7 @@ internal class PixelTextRecognition(
     init {
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
+                "available" -> reply.success(!closed)
                 "recognize" -> {
                     val token = (call.arguments as? Map<*, *>)?.get("token") as? String
                     launch(token, reply)
@@ -75,7 +76,7 @@ internal class PixelTextRecognition(
         }
     }
 
-    fun close() {
+    override fun close() {
         channel.setMethodCallHandler(null)
         closed = true
         current?.canceled?.set(true)

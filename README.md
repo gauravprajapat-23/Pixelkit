@@ -42,3 +42,5 @@ from the root. Host tests do not validate actual device providers or share targe
 Images to PDF uses [these pinned offline dependencies](docs/PK-P04_PDF_DEPENDENCIES.md). Android packaging is deferred. History records only verified saves and never
 deletes files. Opening a past SAF export can depend on current provider access.
 See the [tracker](DEVELOPMENT_TRACKER.md) for remaining device checks and work. PDF intake/range checks are foundations only; Merge and Split are not yet in the catalog.
+
+The separately gated debug [native review tools](docs/NATIVE_REVIEW_TOOLS.md) require explicit local build properties; no native package or device acceptance is implied by host tests.
