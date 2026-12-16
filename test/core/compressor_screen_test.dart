@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pixelkit/features/compressor/compressor_screen.dart';
+import 'package:pixelkit/core/history/app_export_history.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const intake = MethodChannel('pixelkit/file_input');
   const export = MethodChannel('pixelkit/file_export');
+  const historyChannel = MethodChannel('pixelkit/export_history');
   const token = '33891b52-e434-4b3d-b082-5ab521afa951';
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -21,6 +23,8 @@ void main() {
   late int saveAttempts;
   late int shareAttempts;
   late int sourceReleased;
+  late AppExportHistory history;
+  late int gallerySaved;
 
   setUp(() async {
     sandbox = await Directory.systemTemp.createTemp('pixelkit_compressor');
@@ -30,7 +34,13 @@ void main() {
     input = await File('${sandbox.path}/photo.png').writeAsBytes(original);
     final outputs = await Directory('${sandbox.path}/pixelkit_output').create();
     stage = File('${outputs.path}/$token');
-    pickAttempts = saveAttempts = shareAttempts = sourceReleased = 0;
+    pickAttempts = saveAttempts = shareAttempts = sourceReleased =
+        gallerySaved = 0;
+    history = AppExportHistory();
+    messenger.setMockMethodCallHandler(
+      historyChannel,
+      (_) async => '${sandbox.path}/pixelkit_history/exports.v1.json',
+    );
     messenger.setMockMethodCallHandler(intake, (call) async {
       switch (call.method) {
         case 'pickImage':
@@ -56,6 +66,16 @@ void main() {
       switch (call.method) {
         case 'allocate':
           return {'token': token, 'path': stage.path};
+        case 'canSaveToGallery':
+          return true;
+        case 'saveToGallery':
+          gallerySaved++;
+          return {
+            'uri': 'content://media/external_primary/images/media/2',
+            'displayName': 'Galaxy gallery copy.png',
+            'mimeType': 'image/png',
+            'byteCount': stage.lengthSync(),
+          };
         case 'save':
           saveAttempts++;
           if (saveAttempts == 1) return null;
@@ -81,6 +101,7 @@ void main() {
   tearDown(() async {
     messenger.setMockMethodCallHandler(intake, null);
     messenger.setMockMethodCallHandler(export, null);
+    messenger.setMockMethodCallHandler(historyChannel, null);
     await sandbox.delete(recursive: true);
   });
 
@@ -91,7 +112,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const MaterialApp(home: CompressorScreen()));
+      await tester.pumpWidget(
+        MaterialApp(home: CompressorScreen(history: history)),
+      );
       await tester.tap(find.text('Choose photo'));
       await tester.pumpAndSettle();
       expect(find.text('photo.png'), findsOneWidget);
@@ -154,7 +177,16 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Result'), findsOneWidget);
-      await tapText('Save image');
+      expect(await tester.runAsync(history.list), isEmpty);
+      // Bridge and journal writes complete asynchronously on real I/O.
+      await tester.runAsync(() async {
+        await tapText('Save image');
+        for (var i = 0; i < 100; i++) {
+          if ((await history.list()).length == 1) break;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
       await tester.pumpAndSettle();
       expect(find.text('Saved as PixelKit-compressed (1).png'), findsOneWidget);
 
@@ -162,6 +194,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(shareAttempts, 1);
       expect(saveAttempts, 3);
+      expect(await tester.runAsync(history.list), hasLength(1));
+
+      await tester.runAsync(() async {
+        await tapText('Save to gallery');
+        for (var i = 0; i < 100; i++) {
+          if ((await history.list()).length == 2) break;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Saved as Galaxy gallery copy.png'), findsOneWidget);
+      expect(gallerySaved, 1);
+      final records = (await tester.runAsync(history.list))!;
+      expect(records.map((r) => r.outputUri.toString()), [
+        'content://media/external_primary/images/media/2',
+        'content://files/compressed',
+      ]);
       expect(tester.takeException(), isNull);
     },
   );

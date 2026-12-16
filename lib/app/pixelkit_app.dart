@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/history/app_export_history.dart';
 import '../features/compressor/compressor_screen.dart';
+import '../features/history/history_panel.dart';
 import 'pixelkit_theme.dart';
 import 'session.dart';
 
@@ -35,6 +37,7 @@ enum _Section {
 
 class _PixelKitAppState extends ConsumerState<PixelKitApp> {
   _Section _section = _Section.home;
+  final _history = AppExportHistory();
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +110,7 @@ class _PixelKitAppState extends ConsumerState<PixelKitApp> {
                 persistent: session.persistent,
                 onTools: () => select(_Section.tools.index),
                 showCompressor: kDebugMode && widget.enableToolPreview,
+                history: _history,
                 onTheme: ref.read(appSessionProvider.notifier).setAppearance,
               ),
             ),
@@ -174,6 +178,7 @@ class _Page extends StatelessWidget {
     required this.onTheme,
     required this.onTools,
     required this.showCompressor,
+    required this.history,
   });
   final _Section section;
   final ThemeMode theme;
@@ -181,6 +186,7 @@ class _Page extends StatelessWidget {
   final ValueChanged<ThemeMode> onTheme;
   final VoidCallback onTools;
   final bool showCompressor;
+  final AppExportHistory history;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -209,7 +215,9 @@ class _Page extends StatelessWidget {
             description: 'Reduce the size of a JPEG, PNG or WebP image. Development preview.',
             action: FilledButton(
               onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const CompressorScreen()),
+                MaterialPageRoute(
+                  builder: (_) => CompressorScreen(history: history),
+                ),
               ),
               child: const Text('Open Image Compressor'),
             ),
@@ -218,6 +226,9 @@ class _Page extends StatelessWidget {
             icon: Icons.grid_view_outlined,
             title: 'No tools released in this build',
             description: 'Unverified tools are kept out of the catalog.',
+          ),
+          _Section.history when showCompressor => HistoryPanel(
+            history: history,
           ),
           _Section.history => const _Panel(
             icon: Icons.history,

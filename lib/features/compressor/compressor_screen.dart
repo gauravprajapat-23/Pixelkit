@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/files/file_export.dart';
 import '../../core/files/file_input.dart';
 import '../../core/jobs/job_scheduler.dart';
+import '../../core/history/app_export_history.dart';
 import 'compressor_engine.dart';
 
 /// Real image import, codec and verified save. Catalog release is gated on
@@ -17,10 +18,12 @@ class CompressorScreen extends StatefulWidget {
     super.key,
     this.input = const FileInput(),
     this.export = const FileExport(),
+    this.history,
   });
 
   final FileInput input;
   final FileExport export;
+  final AppExportHistory? history;
   @override
   State<CompressorScreen> createState() => _CompressorScreenState();
 }
@@ -41,6 +44,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
   ImportedImage? _image;
   bool _picking = false;
   bool _saving = false;
+  bool _gallery = false;
   bool _localOption = false;
   double _quality = 80;
   String? _problem;
@@ -109,6 +113,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
       setState(() {
         _image = image;
         _result = null;
+        _gallery = false;
         _saved = null;
       });
       if (previous != null) await _releaseInput(previous);
@@ -185,6 +190,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
       switch (outcome) {
         case JobSuccess<_Outcome>(:final value):
           _result = value;
+          _gallery = false;
           _saved = null;
         case JobCancelled<_Outcome>():
           _problem = 'Compression cancelled. Your original is unchanged.';
@@ -198,31 +204,61 @@ class _CompressorScreenState extends State<CompressorScreen> {
           };
       }
     });
-    if (outcome is JobSuccess<_Outcome> && previous != null) {
-      await _releaseOutput(previous.stage);
+    if (outcome is JobSuccess<_Outcome>) {
+      if (previous != null) await _releaseOutput(previous.stage);
+      try {
+        final available = await widget.export.canSaveToGallery(
+          mimeType: outcome.value.result.mimeType,
+        );
+        if (mounted && identical(_result, outcome.value)) {
+          setState(() => _gallery = available);
+        }
+      } on FileExportFailure {
+        // Keep explicit "Save image" via the system destination picker.
+      }
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool gallery = false}) async {
     final output = _result;
     if (_busy || output == null) return;
+    final operationId =
+        '${output.stage.token}_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _saving = true;
       _problem = null;
     });
     try {
-      final destination = await widget.export.save(
+      final save = gallery ? widget.export.saveToGallery : widget.export.save;
+      final destination = await save(
         output.stage,
         displayName: 'PixelKit-compressed.${output.result.extension}',
         mimeType: output.result.mimeType,
       );
-      if (mounted && destination != null) {
-        setState(() => _saved = 'Saved as ${destination.displayName}');
+      if (destination != null) {
+        if (mounted) {
+          setState(() => _saved = 'Saved as ${destination.displayName}');
+        }
+        final history = widget.history;
+        if (history != null) {
+          try {
+            await history.recordVerified(
+              operationId: operationId,
+              toolId: 'image-compressor',
+              destination: destination,
+            );
+          } on Exception {
+            if (mounted) {
+              setState(
+                () => _problem =
+                    'File saved, but it could not be added to History.',
+              );
+            }
+          }
+        }
       }
     } on FileExportFailure catch (failure) {
-      if (mounted) {
-        setState(() => _problem = failure.message);
-      }
+      if (mounted) setState(() => _problem = failure.message);
     } finally {
       if (mounted) {
         setState(() => _saving = false);
@@ -393,6 +429,11 @@ class _CompressorScreenState extends State<CompressorScreen> {
                   onPressed: _busy ? null : _save,
                   child: Text(_saving ? 'Saving…' : 'Save image'),
                 ),
+                if (_gallery)
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _save(gallery: true),
+                    child: const Text('Save to gallery'),
+                  ),
                 OutlinedButton(
                   onPressed: _busy ? null : _share,
                   child: const Text('Share image'),

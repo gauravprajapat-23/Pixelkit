@@ -53,6 +53,120 @@ void main() {
     expect(result?.byteCount, 267);
   });
 
+  test('gallery capability is opt-in and excludes documents', () async {
+    final invocations = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      invocations.add(call.method);
+      expect(call.arguments, {'mimeType': 'image/png'});
+      return true;
+    });
+    expect(await client.canSaveToGallery(mimeType: 'application/pdf'), isFalse);
+    expect(await client.canSaveToGallery(mimeType: 'image/png'), isTrue);
+    expect(invocations, ['canSaveToGallery']);
+  });
+
+  test('old Android cannot offer Gallery and SAF still works', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'canSaveToGallery') return false;
+      if (call.method == 'saveToGallery') {
+        throw PlatformException(code: 'unavailable');
+      }
+      expect(call.method, 'save');
+      return null;
+    });
+    expect(await client.canSaveToGallery(mimeType: 'image/jpeg'), isFalse);
+    await expectLater(
+      client.saveToGallery(
+        stage,
+        displayName: 'first.jpg',
+        mimeType: 'image/jpeg',
+      ),
+      failure(FileExportError.unavailable),
+    );
+    expect(
+      await client.save(
+        stage,
+        displayName: 'first.jpg',
+        mimeType: 'image/jpeg',
+      ),
+      isNull,
+    );
+  });
+
+  test('gallery returns the actual assigned name and item URI only', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'saveToGallery');
+      expect(call.arguments, {
+        'token': id,
+        'displayName': 'first.jpg',
+        'mimeType': 'image/jpeg',
+      });
+      return {
+        'uri': 'content://media/external_primary/images/media/45',
+        'displayName': 'first (4).jpg',
+        'mimeType': 'image/jpeg',
+        'byteCount': 405,
+      };
+    });
+    final output = await client.saveToGallery(
+      stage,
+      displayName: 'first.jpg',
+      mimeType: 'image/jpeg',
+    );
+    expect(output.displayName, 'first (4).jpg');
+    expect(output.byteCount, 405);
+    expect(output.uri.path, '/external_primary/images/media/45');
+  });
+
+  test('gallery rejects null, other provider, collection and wrong media kind receipts', () async {
+    final valid = {
+      'displayName': 'first.jpg',
+      'mimeType': 'image/jpeg',
+      'byteCount': 405,
+    };
+    for (final uri in [
+      null,
+      'content://other/external_primary/images/media/45',
+      'content://media/external_primary/images/media',
+      'content://media/external_primary/video/media/45',
+      'content://media/external_primary/images/media/45?external=true',
+    ]) {
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => uri == null ? null : {...valid, 'uri': uri},
+      );
+      await expectLater(
+        client.saveToGallery(
+          stage,
+          displayName: 'first.jpg',
+          mimeType: 'image/jpeg',
+        ),
+        failure(FileExportError.verify),
+      );
+    }
+  });
+
+  test(
+    'uncertain publication tells user to check gallery before retrying',
+    () async {
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        throw PlatformException(code: 'publication');
+      });
+      await expectLater(
+        client.saveToGallery(
+          stage,
+          displayName: 'first.jpg',
+          mimeType: 'image/jpeg',
+        ),
+        throwsA(
+          isA<FileExportFailure>()
+              .having((e) => e.kind, 'kind', FileExportError.publication)
+              .having((e) => e.message, 'message', contains('before retrying')),
+        ),
+      );
+    },
+  );
+
   test('cancel returns null and does not delete the staged preview', () async {
     final invoked = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

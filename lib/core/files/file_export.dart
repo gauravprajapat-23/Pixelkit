@@ -6,7 +6,7 @@ final class StagedExport {
   final String token, path;
 }
 
-/// Confirmed provider copy; safe to add to history after [FileExport.save].
+/// Confirmed provider copy; safe to add to history after Save or Gallery.
 final class ExportDestination {
   const ExportDestination({
     required this.uri,
@@ -29,6 +29,7 @@ enum FileExportError {
   write,
   verify,
   cleanup,
+  publication,
 }
 
 final class FileExportFailure implements Exception {
@@ -46,6 +47,8 @@ final class FileExportFailure implements Exception {
       'Could not verify the saved copy. Try again or choose another location.',
     FileExportError.cleanup =>
       'The save failed. An incomplete copy may remain at that location.',
+    FileExportError.publication =>
+      'Could not confirm the gallery save. Check your gallery before retrying.',
   };
 }
 
@@ -72,6 +75,7 @@ final class FileExport {
         'write' => FileExportError.write,
         'verify' => FileExportError.verify,
         'cleanup' => FileExportError.cleanup,
+        'publication' => FileExportError.publication,
         _ => FileExportError.unavailable,
       });
     } on MissingPluginException {
@@ -105,7 +109,61 @@ final class FileExport {
       'displayName': displayName,
       'mimeType': mimeType,
     });
-    if (map == null) return null;
+    return map == null ? null : _destination(map, mimeType);
+  });
+
+  /// True for supported media on Android 10+ using the app-owned gallery path.
+  /// A true result is capability only, not a promise of storage availability.
+  Future<bool> canSaveToGallery({required String mimeType}) async {
+    if (!const {
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'video/mp4',
+    }.contains(mimeType)) {
+      return false;
+    }
+    try {
+      return await channel.invokeMethod<bool>('canSaveToGallery', {
+            'mimeType': mimeType,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Writes to Pictures/PixelKit or Movies/PixelKit. No chooser is opened.
+  /// Return only after the copy is verified and visible in the system gallery.
+  Future<ExportDestination> saveToGallery(
+    StagedExport stage, {
+    required String displayName,
+    required String mimeType,
+  }) => _invoke(() async {
+    final map = await channel.invokeMapMethod<String, Object?>(
+      'saveToGallery',
+      {'token': stage.token, 'displayName': displayName, 'mimeType': mimeType},
+    );
+    if (map == null) throw const FileExportFailure(FileExportError.verify);
+    final result = _destination(map, mimeType);
+    final path = result.uri.pathSegments;
+    final collection = mimeType == 'video/mp4' ? 'video' : 'images';
+    if (result.uri.authority != 'media' ||
+        path.length != 4 ||
+        path[0] != 'external_primary' ||
+        path[1] != collection ||
+        path[2] != 'media' ||
+        (int.tryParse(path[3]) ?? 0) <= 0 ||
+        result.uri.hasQuery ||
+        result.uri.hasFragment) {
+      throw const FileExportFailure(FileExportError.verify);
+    }
+    return result;
+  });
+
+  ExportDestination _destination(Map<String, Object?> map, String mimeType) {
     final rawUri = map['uri'];
     final uri = rawUri is String ? Uri.tryParse(rawUri) : null;
     final name = map['displayName'];
@@ -129,7 +187,7 @@ final class FileExport {
       mimeType: mimeType,
       byteCount: size,
     );
-  });
+  }
 
   /// Opens the platform chooser for a temporary read-only copy.
   /// Completion is not a delivery or export receipt.

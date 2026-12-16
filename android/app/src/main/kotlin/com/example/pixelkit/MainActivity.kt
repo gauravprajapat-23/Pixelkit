@@ -7,14 +7,18 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private var fileInput: PixelFileInput? = null
     private var fileExport: PixelFileExport? = null
+    private var exportHistory: PixelExportHistory? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         fileInput = PixelFileInput(this, flutterEngine.dartExecutor.binaryMessenger)
         fileExport = PixelFileExport(this, flutterEngine.dartExecutor.binaryMessenger)
+        exportHistory = PixelExportHistory(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        exportHistory?.close()
+        exportHistory = null
         fileExport?.close()
         fileExport = null
         fileInput?.close()
