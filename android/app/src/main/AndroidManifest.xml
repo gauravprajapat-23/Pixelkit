@@ -2,7 +2,7 @@
     <application
         android:label="PixelKit Dev"
         android:name="${applicationName}"
-        android:icon="@drawable/ic_pixelkit_dev"
+        android:icon="@mipmap/ic_pixelkit_launcher"
         android:allowBackup="false"
         android:fullBackupContent="@xml/pixelkit_backup_rules"
         android:dataExtractionRules="@xml/pixelkit_data_extraction_rules">

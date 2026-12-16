@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/pixelkit_splash_canvas</item>
+        <item name="android:windowSplashScreenBackground">@color/pixelkit_splash_canvas</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_pixelkit_system_splash</item>
+    </style>
+</resources>

@@ -276,3 +276,9 @@ Analyzer clean and the exact integrated Flutter suite passed all 280 tests, incl
 
 - [Draft copy and six-shot capture plan](docs/PK-P07_STORE_LISTING_DRAFT.md) use the approved violet direction, separate each verified-tool gate from release claims, and define exact required asset sizes and accessibility/rights checks using Play documentation.
 - Verified the draft title/short/full lengths (29/61/638) and all six alt texts. The name is a candidate; screenshots and final artwork use evidence from an accepted build. No asset was presented as an installed app screenshot; no Console changes or publishing.
+
+## Native violet launch appearance (PK-P01 / PK-P07-01)
+
+- Retains the existing violet glyph and app label/package. Adds adaptive Android launcher layers with a centered 48dp glyph in the 66dp safe zone, an API 33 monochrome variant, and a legacy vector fallback.
+- Uses native Android 12+ light/dark splash theme resources with the same mark, and a consistent opaque legacy startup window and Flutter theme handoff. No new activity, startup hold, dependency, permission, or store image. Backup/transfer rules are unchanged.
+- Six launch source contracts and four existing backup contracts passed; Android Build Tools 36 `aapt2 compile` processed all 14 source resources. Merged/link, masked icons, cold/warm splash and actual device transitions still need the Android build and physical checks.

@@ -76,3 +76,10 @@ For each row: tracker ID, revision, device/API/ABI/variant, fixture identity,
 expected vs observed, measured result or error, and pass/fail/not-run.
 Include safe repro steps and an evidence path. A preflight, unresolved fixture
 limit, blocked tool or unperformed device step is not a pass.
+
+Before capturing launcher/startup materials, check round and squircle launcher
+masks, API 26 fallback, API 31+ cold and warm launches in light and dark, and
+API 33+ themed launcher mode. The violet mark should stay legible and
+centered, and Flutter should take over without a duplicate splash or color
+flash. Record actual device/variant evidence; XML and resource compilation do
+not substitute for this check.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pixelkit_launcher_violet">#6545BE</color>
+    <color name="pixelkit_splash_canvas">#FAF8FF</color>
+    <color name="pixelkit_splash_outline">#006545BE</color>
+    <item type="mipmap" name="ic_pixelkit_launcher">@drawable/ic_pixelkit_dev</item>
+</resources>
