@@ -91,7 +91,12 @@ jobs:
           "$sdk_root/build-tools/36.0.0/apksigner" verify "$apk"
           "$sdk_root/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/pixelkit-badging.txt"
           grep -F "package: name='com.example.pixelkit.dev'" "$RUNNER_TEMP/pixelkit-badging.txt"
-          grep -F "sdkVersion:'26'" "$RUNNER_TEMP/pixelkit-badging.txt"
+          # Build Tools 36 emits minSdkVersion; older aapt2 used sdkVersion.
+          grep -Ex "(minSdkVersion|sdkVersion):'26'" "$RUNNER_TEMP/pixelkit-badging.txt" || {
+            grep -i 'sdkversion' "$RUNNER_TEMP/pixelkit-badging.txt" || true
+            echo 'Expected the review APK to require Android API 26' >&2
+            exit 1
+          }
           mkdir -p "$RUNNER_TEMP/pixelkit-artifact"
           cp "$apk" "$RUNNER_TEMP/pixelkit-artifact/PixelKit-review-debug.apk"
           cd "$RUNNER_TEMP/pixelkit-artifact"
