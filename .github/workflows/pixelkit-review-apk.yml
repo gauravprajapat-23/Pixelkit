@@ -38,18 +38,28 @@ jobs:
           git -C "$flutter_dir" checkout --detach "refs/tags/$PIXELKIT_FLUTTER_VERSION"
           test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$FLUTTER_REV"
           echo "$flutter_dir/bin" >> "$GITHUB_PATH"
-          "$flutter_dir/bin/flutter" --version --machine > "$RUNNER_TEMP/pixelkit-flutter-version.json"
-          jq -e --arg version "$PIXELKIT_FLUTTER_VERSION" '.frameworkVersion == $version' "$RUNNER_TEMP/pixelkit-flutter-version.json"
+          # The exact tag and commit above are the SDK identity checks.
+          # A cold Flutter bootstrap may write progress to stdout; don't parse it as JSON.
+          "$flutter_dir/bin/flutter" --version
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not configured}}"
+          test -d "$sdk_root"
           "$flutter_dir/bin/flutter" precache --android
-          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
           packages=()
           test -f "$sdk_root/platforms/android-36/android.jar" || packages+=("platforms;android-36")
           test -x "$sdk_root/build-tools/36.0.0/apksigner" || packages+=("build-tools;36.0.0")
           test -f "$sdk_root/ndk/28.2.13676358/source.properties" || packages+=("ndk;28.2.13676358")
           if (("${#packages[@]}")); then
+            test -x "$sdkmanager"
             "$sdkmanager" --sdk_root="$sdk_root" "${packages[@]}" </dev/null
           fi
+          test -f "$sdk_root/platforms/android-36/android.jar"
+          test -x "$sdk_root/build-tools/36.0.0/apksigner"
+          test -x "$sdk_root/build-tools/36.0.0/aapt2"
+          test -f "$sdk_root/ndk/28.2.13676358/source.properties"
+      - name: Verify locked Flutter dependencies
+        shell: bash
+        run: flutter pub get --enforce-lockfile
       - name: Prepare checksum-pinned review PDFium
         shell: bash
         run: |
@@ -71,13 +81,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile
           flutter build apk --debug --no-pub --dart-define=PIXELKIT_TOOL_PREVIEW=true
       - name: Verify APK signature and review contents
         shell: bash
         run: |
           set -euo pipefail
-          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not configured}}"
           apk=build/app/outputs/flutter-apk/app-debug.apk
           "$sdk_root/build-tools/36.0.0/apksigner" verify "$apk"
           "$sdk_root/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/pixelkit-badging.txt"
