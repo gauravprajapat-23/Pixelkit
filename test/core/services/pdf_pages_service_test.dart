@@ -46,6 +46,19 @@ void main() {
     messenger.setMockMethodCallHandler(exports, null);
   });
 
+  test(
+    'catalog availability only asks for configuration, not a PDF lease',
+    () async {
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return true;
+      });
+      expect(await service.available(), isTrue);
+      expect(calls, ['available']);
+    },
+  );
+
   test('missing or malformed feature gate is strictly unavailable', () async {
     expect(await service.available(), isFalse);
     for (final invalid in [

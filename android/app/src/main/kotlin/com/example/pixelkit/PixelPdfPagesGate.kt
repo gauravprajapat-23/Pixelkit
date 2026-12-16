@@ -1,6 +1,7 @@
 package com.example.pixelkit
 
 import android.app.Activity
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
@@ -21,10 +22,11 @@ class PixelPdfPagesGate(activity: Activity, messenger: BinaryMessenger) : AutoCl
     init {
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
-                "available" -> worker.execute {
-                    val ready = libraryAvailable()
-                    main.post { if (!closed.get()) reply.success(ready) }
-                }
+                // Catalog checks are passive. Only an actual PDF operation may load PDFium.
+                "available" -> reply.success(
+                    !closed.get() && BuildConfig.PIXELKIT_PDFIUM_ENABLED &&
+                        Build.SUPPORTED_ABIS.any { it in packagedAbis },
+                )
                 "acquire" -> worker.execute { acquire(reply) }
                 "release" -> {
                     val token = (call.arguments as? Map<*, *>)?.get("lease") as? String
@@ -85,6 +87,7 @@ class PixelPdfPagesGate(activity: Activity, messenger: BinaryMessenger) : AutoCl
     private data class Lease(val owner: String, val token: String)
 
     private companion object {
+        private val packagedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
         private val lock = Any()
         private val worker = Executors.newSingleThreadExecutor()
         private var lease: Lease? = null

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../files/file_export.dart';
 import '../files/pdf_input.dart';
-import '../pdf/pdfium_abi.dart';
 import '../pdf/strict_pdf_pages.dart';
 
 final class PdfPageRange {
@@ -114,11 +113,9 @@ final class PdfPagesService implements PdfPagesBackend {
   @override
   Future<bool> available() async {
     try {
-      return identical(
-            await channel.invokeMethod<Object?>('available'),
-            true,
-          ) &&
-          pdfiumSymbolsAvailable(_soname);
+      // Configuration is not a load test. The native lease and isolated
+      // worker verify PDFium only once the user starts a PDF operation.
+      return identical(await channel.invokeMethod<Object?>('available'), true);
     } on PlatformException {
       return false;
     } on MissingPluginException {

@@ -8,7 +8,7 @@ import 'package:pixelkit/app/pixelkit_app.dart';
 import 'package:pixelkit/app/pixelkit_theme.dart';
 import 'package:pixelkit/app/preferences.dart';
 import 'package:pixelkit/app/session.dart';
-import 'package:pixelkit/core/services/pdf_pages_service.dart';
+import 'package:pixelkit/core/pdf/pdfium_abi.dart';
 import 'package:pixelkit/features/pdf_pages/pdf_pages_screen.dart';
 
 typedef _ReviewTool = ({
@@ -196,7 +196,7 @@ Future<void> _openEditor(
   }
 
   final pdfEditor = tool.picker == _pdf;
-  if (pdfEditor && !await const PdfPagesService().available()) {
+  if (pdfEditor && !pdfiumSymbolsAvailable('libpdfium.so')) {
     expect(
       Platform.environment['PIXELKIT_QA_REQUIRE_PDFIUM'],
       isNot('1'),

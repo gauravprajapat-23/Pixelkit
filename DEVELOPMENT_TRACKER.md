@@ -143,6 +143,13 @@ See the [Android acceptance playbook](docs/PK-P07_ANDROID_ACCEPTANCE.md) for dev
 | QA-14 | Metadata removal and privacy | P02 + T28 | Requested fields absent; no sensitive logs | Pending |
 | QA-15 | Release APK/AAB on real devices | P07 | Startup, permissions, all released tools verified | Pending |
 
+## Startup isolation after reported splash crash (PK-P04-01 / PK-P07-01)
+
+- **Reported, unresolved on Android:** the delivered review APK exits at splash. Its packaging checks did not exercise app launch. This source change addresses one confirmed eager-loading path, not an established cause of that crash.
+- PDF tool availability now checks configuration and packaged ABI eligibility without loading PDFium, either in the Android gate or the Flutter startup probe. The first real PDF operation still checks the native library before granting the lease; the isolated worker validates symbols and handles unavailable results.
+- Host evidence: analyzer clean; **334 Flutter tests passed** with checksum-pinned Linux PDFium, including the passive capability regression and real PDF service fixtures. No new APK, CI, device run or release.
+- Next: measure first launch without any optional processing; isolate video/OCR and cache startup paths independently where justified. Reproduce and verify before calling the reported crash fixed.
+
 ## Verified Android debug package (PK-P00-03 / PK-P07-01)
 
 - Build evidence: [GitHub run 49881635515](https://github.com/gauravprajapat-23/Pixelkit/actions/runs/49881635515) succeeded on `e3c14efcbf7a23d124ee0bff8fee8d1be79d4b85`. Flutter 3.50.3 and the dependency lock were verified before compile.
