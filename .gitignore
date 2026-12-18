@@ -50,3 +50,6 @@ app.*.map.json
 # Standalone spike outputs
 /tool/photo_qr/out/
 **/__pycache__/
+
+# FVM Version Cache
+.fvm/
