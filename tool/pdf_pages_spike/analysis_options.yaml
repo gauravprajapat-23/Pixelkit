@@ -1,0 +1,4 @@
+# Standalone Dart developer spike; do not inherit app-only Flutter lint packages.
+analyzer:
+  exclude:
+    - .dart_tool/**

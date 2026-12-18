@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 192dp mask is a centered 72-unit circle in this viewport; the
+         original rounded tile and optional outline stay inside it. -->
+    <group android:translateX="30" android:translateY="30">
+        <path android:fillColor="@color/pixelkit_launcher_violet"
+            android:strokeColor="@color/pixelkit_splash_outline"
+            android:strokeWidth="1.25"
+            android:pathData="M11,2H37Q46,2 46,11V37Q46,46 37,46H11Q2,46 2,37V11Q2,2 11,2Z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M12,12H22V22H12ZM26,12H36V22H26ZM12,26H22V36H12Z" />
+        <path android:fillColor="#DBCBFF"
+            android:pathData="M26,26H36V36H26Z" />
+    </group>
+</vector>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>PixelKit | Android MVP design review</title>
+<style>
+:root{color-scheme:light;--canvas:#eeeaf5;--panel:#faf8ff;--surface:#fff;--raised:#f1ebfb;--line:#e3dcec;--ink:#21192e;--muted:#655b72;--violet:#6042ad;--violet2:#eee5ff;--onviolet:#fff;--forest:#1f624b;--good:#e0f2eb;--warn:#8e301f;--warnbg:#fff0e7;--shadow:0 20px 65px #30234b24;--radius:21px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 95% 0%,#d9cbf4 0%,transparent 43%),var(--canvas);color:var(--ink);font:400 16px/1.4 system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;color:inherit}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #9976f0;outline-offset:3px}
+[hidden]{display:none!important}
+.shell{max-width:1100px;margin:0 auto;padding:38px 22px 50px;display:grid;grid-template-columns:minmax(255px,1fr) minmax(350px,420px);gap:44px;align-items:start}
+.rail{padding:24px 10px}.mast{display:flex;gap:11px;align-items:center;font-size:20px;font-weight:750;letter-spacing:-.045em}.logo{width:37px;height:37px;border-radius:12px;background:var(--violet);display:grid;place-content:center;grid-template-columns:repeat(2,6px);gap:3px;box-shadow:inset 0 1px 0 #fff4}.logo i{width:6px;height:6px;border-radius:2px;background:#fff}.logo i:last-child{opacity:.6}
+.reviewtag,.badge,.chip,.step{display:inline-flex;align-items:center;gap:6px;border-radius:100px;padding:5px 9px;font-size:.72rem;font-weight:700;letter-spacing:.012em}.reviewtag{background:#fff8;border:1px solid #fff9;color:#463063}.badge{color:var(--forest);background:var(--good)}.chip{color:var(--violet);background:var(--violet2)}.rail h1{font-size:clamp(2.18rem,5vw,3.85rem);line-height:1;letter-spacing:-.078em;margin:38px 0 12px;max-width:395px}.rail p{color:var(--muted);max-width:360px}.rail section{border-top:1px solid #31254526;margin-top:26px;padding-top:16px}.rail h2{font-size:.84rem;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;color:#4f386d}
+.mobile-intro{display:none}.review-grid{display:flex;flex-wrap:wrap;gap:6px}.review-grid button,.rail button{padding:7px 11px;min-height:44px;border:1px solid #39275025;border-radius:13px;background:#fffc;font-size:.82rem;font-weight:650}
+.previewLabel{font-weight:650;font-size:.73rem;letter-spacing:.10em;text-transform:uppercase;text-align:center;color:#57466e;margin-bottom:10px}
+.device{--shadow:0 20px 65px #30234b24;color:var(--ink);background:var(--panel);border:1px solid #fff8;border-radius:35px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;position:relative;min-height:696px;overflow:clip}
+.device.dark{color-scheme:dark;--panel:#1b1723;--surface:#252032;--raised:#2e263c;--line:#3b3249;--ink:#f5efff;--muted:#c6b8d3;--violet:#d0b9ff;--violet2:#3d2b5b;--onviolet:#211438;--forest:#9ddcbd;--good:#203c34;--warn:#ffbfad;--warnbg:#492a27}
+.strip{display:flex;justify-content:space-between;gap:8px;margin:12px 19px 4px;color:var(--muted);font-size:.65rem;font-weight:750;letter-spacing:.065em}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 17px 9px;min-height:65px}.top .trail{display:flex;align-items:center;gap:8px;min-width:0}.top h2{font-size:1rem;line-height:1.1;letter-spacing:-.02em;margin:0}.mark{font-size:.75rem;color:var(--muted)}
+.iconbtn{min-width:48px;min-height:48px;border-radius:16px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none}
+.icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}.brand-mini{width:32px;height:32px;border-radius:11px;flex:none}
+.view{padding:3px 18px 22px;min-width:0;flex:1}.view h1{font-size:clamp(1.72rem,5vw,2.1rem);letter-spacing:-.064em;line-height:1.07;margin:8px 0}.view h2{font-size:1.05rem;letter-spacing:-.025em;margin:0}.view p{color:var(--muted);margin:7px 0 13px;line-height:1.42}.fine{font-size:.79rem;color:var(--muted)}.cap{font-size:.70rem;font-weight:750;letter-spacing:.11em;text-transform:uppercase;color:var(--violet)}
+.hero{background:linear-gradient(135deg,#301c56,#4e3383 63%,#6c4aa8);color:#fff;border-radius:24px;padding:19px;min-height:202px;position:relative;isolation:isolate;overflow:hidden;margin:9px 0 14px}.hero .rings{position:absolute;right:-53px;bottom:-76px;width:235px;height:235px;border-radius:50%;border:1px solid #d5bdff55;box-shadow:0 0 0 22px #d5bdff18,0 0 0 45px #d5bdff11;z-index:-1}.hero .cap{color:#ede0ff}.hero h1{font-size:2rem;max-width:275px}.hero p{color:#eee2fc;font-size:.92rem;max-width:245px}.hero .primary{color:#39225f;background:#f7eeff;width:auto;min-height:48px;padding-inline:15px}.hero .spark{position:absolute;right:22px;top:20px;width:46px;height:46px;color:#d6b8ff;z-index:-1}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:16px;min-height:50px;padding:5px 13px;color:var(--muted);margin:10px 0}.search input{min-width:0;width:100%;padding:8px 0;border:0;background:transparent;color:var(--ink)}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:15px 0 8px}.sectionhead button{min-height:44px;padding:0 0 0 8px;border:0;background:none;color:var(--violet);font-weight:700;font-size:.82rem}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile,.category{border:1px solid var(--line);background:var(--surface);text-align:left;border-radius:16px;padding:11px;min-height:85px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:7px;font-size:.86rem;font-weight:720}.tile span:last-child,.category span:last-child{overflow-wrap:anywhere}.glyph{color:var(--violet);background:var(--violet2);width:31px;height:31px;display:grid;place-items:center;border-radius:10px;flex:none}.glyph .icon{width:17px;height:17px}
+.category .fine{font-size:.72rem;font-weight:500}.filterbar{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px}.filterbar button,.pill{padding:5px 11px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-size:.77rem;font-weight:690;min-height:44px}.filterbar [aria-pressed=true],.pill[aria-pressed=true]{color:var(--violet);border-color:var(--violet);background:var(--violet2)}
+.bottom{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:8px 11px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}.bottom button{background:transparent;border:0;min-height:56px;border-radius:15px;color:var(--muted);display:grid;place-content:center;justify-items:center;gap:3px;font-size:.72rem;font-weight:640}.bottom button[aria-current=page]{background:var(--violet2);color:var(--violet);font-weight:760}
+.panel,.listrow{padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin:9px 0}.panel h3{font-size:.94rem;margin:0}.panel p:last-child{margin-bottom:0}.listrow{border-radius:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:61px}.listrow b{display:block;font-size:.87rem;overflow-wrap:anywhere}.listrow .meta{font-size:.74rem;color:var(--muted)}.listrow button{min-height:48px;min-width:48px}.listrow label{display:block;min-width:0}.listrow select{max-width:47%;min-height:48px;padding:5px 7px;border-radius:11px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.empty{text-align:center;padding:30px 13px}.empty .glyph{margin:0 auto 10px;width:50px;height:50px;border-radius:16px}.intro{padding-top:28px}.privacyart{position:relative;overflow:hidden;border-radius:23px;height:169px;background:radial-gradient(circle at 60% 45%,#8e67c8 0,#533b8a 42%,#2a1d4a 79%);display:grid;place-items:center;color:#f2e6ff;margin-bottom:20px}.privacyart svg{width:66px;height:66px}.privacyart:after{content:"";position:absolute;width:160px;height:160px;border:1px solid #e3cbff65;border-radius:50%;box-shadow:0 0 0 23px #e3cbff16,0 0 0 48px #e3cbff14}
+.stack{display:grid;gap:8px;margin-top:14px}.primary,.secondary,.textbtn{min-height:49px;width:100%;font-weight:730;border:0;border-radius:15px;padding:8px 12px;overflow-wrap:anywhere}.primary{background:var(--violet);color:var(--onviolet)}.secondary{border:1px solid var(--line);background:var(--surface);color:var(--violet)}.textbtn{background:transparent;color:var(--violet)}.cta2{grid-template-columns:1fr 1fr}
+.bottom-action{padding:11px 17px 15px;border-top:1px solid var(--line);background:var(--panel)}.bottom-action .stack{margin:0}
+.sample{height:151px;min-height:100px;margin:10px 0;position:relative;overflow:hidden;border-radius:19px;background:#251b3c;display:grid;place-items:center;color:#fff}.sample svg.art{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.sample .stamp{position:absolute;z-index:1;bottom:9px;left:10px;background:#211639d9;color:#fff;font-weight:680;font-size:.71rem;border-radius:30px;padding:4px 8px}.sample.media .clipicon{z-index:1;background:#211639b8;border-radius:50%;width:53px;height:53px;display:grid;place-items:center}.sample.doc{background:var(--raised);color:var(--violet)}.sample .sheet{background:var(--surface);height:113px;width:119px;box-shadow:0 3px 17px #43297740;border-radius:5px;transform:rotate(-6deg);padding:16px 12px;font-size:.64rem;font-weight:800}.sample .sheet i{height:2px;background:var(--line);margin:7px 0;display:block}.sample .stamp+span{z-index:1}.sample.qr{background:var(--raised);color:var(--muted)}.sample.qr .icon{width:66px;height:66px}
+.itemform{border:1px solid var(--line);background:var(--surface);border-radius:19px;padding:12px 13px;margin:10px 0;display:grid;gap:9px}
+.field{display:grid;gap:4px;font-weight:640;font-size:.82rem;min-width:0}.field input:not([type=range]):not([type=checkbox]),.field select,.field textarea{border:1px solid var(--line);min-height:48px;background:var(--panel);color:var(--ink);border-radius:12px;padding:7px 9px;width:100%;min-width:0}.field textarea{resize:vertical}.field input[type=range]{width:100%;min-height:34px;accent-color:var(--violet)}.field input[type=checkbox]{accent-color:var(--violet);width:19px;height:19px}.field.check{grid-template-columns:auto 1fr;align-items:center;min-height:44px}.static{background:var(--raised);padding:9px;border-radius:12px;font-size:.79rem;color:var(--muted)}
+.tid{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.step{color:var(--muted);background:var(--raised)}.step.on{color:var(--violet);background:var(--violet2)}.info{background:var(--raised);border-radius:13px;padding:10px 12px;color:var(--muted);font-size:.78rem;margin:10px 0}.info.warn{background:var(--warnbg);color:var(--warn)}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}.metrics article{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:11px;min-width:0}.metrics small{color:var(--muted);font-weight:650}.metrics strong{display:block;font-size:1.24rem;letter-spacing:-.035em;overflow-wrap:anywhere}
+.progress{background:var(--line);height:11px;overflow:hidden;border-radius:50px;margin:15px 0}.progress span{display:block;height:100%;background:var(--violet);width:0;transition:width .12s linear}.resulttext{white-space:pre-wrap;background:var(--raised);border-radius:13px;padding:11px;font-size:.82rem;margin:8px 0;overflow-wrap:anywhere}
+.dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:21px;padding:19px;width:min(360px,calc(100% - 28px));box-shadow:var(--shadow)}.dialog::backdrop{background:#1f123881}.dialog p{color:var(--muted)}
+.toast{margin:0 17px 12px;background:var(--ink);color:var(--panel);padding:9px 12px;border-radius:12px;font-size:.82rem}.footerfoot{font-size:.73rem;color:#554768;text-align:center;margin:12px 0}
+@media(max-width:760px){.shell{display:block;margin:0 auto;max-width:450px;padding:0 0 14px}.rail{padding:15px 16px 12px;background:#efe8f9}.rail h1,.rail p,.rail section,.rail .mast{display:none}.rail .reviewtag{margin:0}.mobile-intro{display:inline-block;margin-left:3px}.previewLabel{display:none}.device{border-radius:0;border:0;min-height:calc(100svh - 74px);box-shadow:none}.footerfoot{padding:0 9px}}
+@media(max-width:350px){.view{padding-inline:12px}.top{padding-inline:12px}.hero h1{font-size:1.76rem}.bottom{padding-inline:4px}.device .hero{padding:15px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="rail" aria-label="Design review controls">
+<div class="mast"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>PixelKit</div>
+<h1>Make more<br>with your files.</h1>
+<p>A private, offline-first creative toolkit. Explore the first Android release from the tool shelf to a finished export.</p>
+<span class="reviewtag">DESIGN PROTOTYPE · ANDROID MVP</span> <button class="mobile-intro" data-act="intro">Intro</button>
+<section><h2>Review screens</h2><div class="review-grid">
+<button data-act="intro">Onboarding</button><button data-act="home">Home</button><button data-act="tools">All 15 tools</button><button data-act="history">History</button><button data-act="settings">Settings</button>
+</div></section>
+<section><h2>Try the main flow</h2><div class="review-grid">
+<button data-act="tool:1">Image Compressor</button><button data-act="flow:editor">Editor</button><button data-act="flow:result">Result</button><button data-act="flow:error">Error recovery</button><button data-act="theme">Toggle dark mode</button>
+</div><p class="fine">Only sample data is used. No files are sent, opened, or modified by this prototype.</p></section>
+</aside>
+<main class="stage"><div class="previewLabel">Interactive preview · Android phone</div>
+<div class="device" id="device"><div class="strip"><span>PIXELKIT / PREVIEW</span><span>OFFLINE DEMO</span></div><header class="top" id="top"></header><section class="view" id="view"></section><div class="toast" id="toast" role="status" hidden></div><div class="bottom-action" id="actions" hidden></div><nav class="bottom" id="nav" aria-label="App navigation"></nav><dialog class="dialog" id="modal"></dialog></div>
+<p class="footerfoot">Click through with samples. No processing, ads, uploads or publication.</p></main>
+</div>
+<script>
+'use strict';
+const glyphs={
+home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+history:'<path d="M3 11A9 9 0 1 1 5.6 18M3 5v6h6m3-4v5l3 2"/>',
+settings:'<path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/>',
+search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+back:'<path d="m14 6-6 6 6 6M8 12h12"/>',
+moon:'<path d="M20 15a8.3 8.3 0 0 1-11-11A9 9 0 1 0 20 15z"/>',
+star:'<path d="m12 3 2.7 5.6 6.3.9-4.5 4.5 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.5l6.3-.9z"/>',
+compress:'<path d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/>',
+resize:'<path d="M14 4h6v6m0-6-6 6M10 20H4v-6m0 6 6-6"/>',
+convert:'<path d="M4 8h15m-3-3 3 3-3 3M20 16H5m3-3-3 3 3 3"/>',
+crop:'<path d="M7 3v14h14M3 7h14v14"/>',
+rotate:'<path d="M5 8a8 8 0 1 1-1 7M5 3v6h6"/>',
+image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1"/><path d="m4 17 5-5 4 3 3-4 4 5"/>',
+wand:'<path d="m4 20 12-12 4 4L8 24M13 11l4 4M5 5h4M7 3v4m12-3h4m-2-2v4"/>',
+file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
+merge:'<rect x="6" y="3" width="12" height="13" rx="2"/><path d="M4 8v13h12m-7-11h6m-3-3v6"/>',
+split:'<path d="M4 5h12v14H4zM20 7v3m0 4v3M9 5v14"/>',
+video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+scan:'<path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4M7 10h10M7 14h7"/>',
+qr:'<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h-3zM20 13v4m-7 4h4m3 0h1"/>',
+lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+ok:'<path d="m5 12 4 4L19 6"/>',
+arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',
+folder:'<path d="M3 7h6l2 2h10v10H3z"/>'};
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(glyphs[k]||glyphs.image)+'</svg>';
+const B='<span class="logo brand-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const art='<svg class="art" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1d2048"/><stop offset="1" stop-color="#a06791"/></linearGradient><linearGradient id="lake" x2="0" y2="1"><stop stop-color="#685380"/><stop offset="1" stop-color="#292141"/></linearGradient></defs><path fill="url(#sky)" d="M0 0h460v200H0z"/><circle cx="341" cy="45" r="27" fill="#ffe2c5"/><path fill="#ae86a5" d="M0 105 93 43l46 40 75-61 87 76 61-44 98 64v32H0z"/><path fill="#d1b4c3" d="m170 59 44-37 45 40-28-8-12 14-12-16z"/><path fill="#49375f" d="M0 126 87 78l58 36 46-20 63 27 77-42 129 60v26H0z"/><path fill="url(#lake)" d="M0 143h460v57H0z"/><path d="M112 154h204m-122 12h178m-329 18h138m46 6h142" stroke="#c098bb" opacity=".35"/><path fill="#211b3a" d="M0 163q49-16 104-4l-43 20q114 9 162 21H0zM460 157l-40 3-43 40h83z"/></svg>';
+const data=[
+[1,'Photo','Image Compressor','compress','Make a photo smaller without losing control.',[['Quality','range',75],['Target size (optional, KB)','number','600']],['lake-original.jpg'],'JPG · 4024 × 3024','3.8 MB','512 KB','Target size is best effort. If it cannot be met, show the smallest output found and let the user decide.'],
+[2,'Photo','Image Resizer','resize','Set exact pixel dimensions.',[['Width (px)','number','1600'],['Height (px)','number','1200'],['Lock aspect ratio','check',true]],['lake-original.jpg'],'JPG · 1600 × 1200','4024 × 3024','1600 × 1200','Validate min/max dimensions and preserve the aspect ratio when locked.'],
+[3,'Photo','Image Converter','convert','Change format for your next use.',[['Format','select',['JPEG','PNG','WebP']],['Quality','range',82],['Transparency matte','select',['White','Black']]],['lake-transparent.png'],'JPEG · image/jpeg','PNG','JPEG','JPEG cannot store transparency. Confirm the background color before export.'],
+[4,'Photo','Crop Photo','crop','Keep just the frame you want.',[['Aspect ratio','select',['Free','1:1','4:5','16:9']],['Horizontal crop position','range',50],['Vertical crop position','range',50]],['lake-original.jpg'],'JPEG · 2000 × 2000','Full image','Cropped frame','Android editor: draggable handles, zoom and Reset. Preview coordinates and exported pixels must agree.'],
+[5,'Photo','Rotate & Flip','rotate','Fix orientation while keeping the original.',[['Rotation','select',['0°','90°','180°','270°']],['Flip horizontally','check',false],['Flip vertically','check',false]],['lake-original.jpg'],'JPEG · 3024 × 4024','Original','Rotated','Normalize image orientation once. Reset returns to the imported photo.'],
+[6,'Photo','Watermark','image','Sign a photo with text or an image overlay.',[['Watermark type','select',['Text','Image']],['Watermark text','text','NORTH STUDIO'],['Opacity','range',55],['Placement','select',['Bottom right','Center','Top left']]],['lake-original.jpg'],'PNG · 4024 × 3024','Original','Watermarked','Image mode adds a second picker for the overlay. Verify placement and alpha before rendering.'],
+[7,'Photo','Photo Filters','wand','Style a photo using an adjustable filter.',[['Filter','select',['Original','Warm','Mono','Cool']],['Intensity','range',65]],['lake-original.jpg'],'JPEG · 4024 × 3024','Original','Filtered','Keep preview and final export visually consistent. There is always an Original option.'],
+[8,'Photo','Passport Photo','image','Size a photo for an individual image or print sheet.',[['Width (mm)','number','35'],['Height (mm)','number','45'],['Sheet size','select',['4 × 6 in','A4','Single photo']],['Copies','number','4']],['portrait-sample.jpg'],'JPEG · print sheet','1 image','4 copies','Sizes are user-selected. PixelKit does not guarantee government or service-provider acceptance.'],
+[9,'PDF','Images to PDF','file','Combine ordered images into one PDF.',[['Page size','select',['A4','Letter','Fit image']],['Margin (mm)','number','10']],['mountain.jpg','notes.jpg','receipt.jpg'],'PDF · 3 pages','3 images','3 pages','Reorder and remove files before export. Verify the page count and open the file before reporting success.'],
+[10,'PDF','Merge PDFs','merge','Bring multiple PDFs together in order.',[],['brief.pdf','appendix.pdf'],'PDF · 6 pages','2 PDFs','6 pages','Preserve page order and count. Unsupported encrypted or damaged files are not silently skipped.'],
+[11,'PDF','Split PDF','split','Export exactly the pages you choose.',[['Pages to export','text','2–4'],['Output','select',['One PDF per range','Single PDF']]],['workbook-8-pages.pdf'],'PDF · pages 2–4','8 pages','3 pages','Ranges are 1–8 in the sample. Show errors inline for empty or invalid ranges.'],
+[12,'Video','Trim Video','video','Keep the part worth sharing.',[['Start (seconds)','number','1'],['End (seconds)','number','7']],['trail-video.mp4'],'MP4 · 00:06 · audio','00:15','00:06','Show start/end preview and actual export duration. Precision depends on supported device codecs.'],
+[13,'Video','Compress Video','video','Choose a smaller resolution and bitrate.',[['Resolution','select',['720p','480p','Keep source']],['Bitrate (Mbps)','number','2'],['Keep audio if supported','check',true]],['trail-video.mp4'],'MP4 · 720p · audio','24.8 MB','8.4 MB','Check device support. Warn before removing an unsupported audio track; never claim sound without verifying.'],
+[14,'Creator','Text from Image','scan','Extract selectable text on device.',[['Recognition script','select',['Latin · available','Devanagari · not bundled']]],['meeting-notes.jpg'],'TXT · UTF-8','1 image','58 characters','Offline when the selected model is available. Do not save recognized text to history by default.'],
+[15,'Creator','QR Generator','qr','Turn a link or text into a shareable QR code.',[['Text or link','area','https://example.com/pixelkit'],['Output size','select',['512 × 512 px','1024 × 1024 px','256 × 256 px']]],[],'PNG · 512 × 512 px','Text or link','512 × 512','Keep a clear quiet zone and readable contrast. Verify exports independently; do not open embedded links automatically.']
+];
+const all=data.map(x=>({id:x[0],cat:x[1],title:x[2],icon:x[3],sub:x[4],fields:x[5],files:x[6],output:x[7],before:x[8],after:x[9],notice:x[10]}));
+const by=id=>all.find(x=>x.id===Number(id));
+const cats=[['Photo','image'],['PDF','file'],['Video','video'],['Creator','scan']];
+const navItems=[['home','Home','home'],['tools','Tools','grid'],['history','History','history'],['settings','Settings','settings']];
+const el=id=>document.getElementById(id),v=el('view'),actions=el('actions'),modal=el('modal');
+const s={page:'home',cat:'All',q:'',id:1,step:'input',dark:false,theme:'system',favorites:new Set(),records:[],values:[],files:[],progress:0,bar:null,dialog:'',historyState:'normal',mode:'normal',recent:[]};
+const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const glyph=k=>'<span class="glyph">'+icon(k)+'</span>';
+const btn=(caption,act,kind='primary')=>'<button type="button" class="'+kind+'" data-act="'+act+'">'+caption+'</button>';
+const section=(title,label='',act='')=>'<div class="sectionhead"><h2>'+title+'</h2>'+(label?'<button data-act="'+act+'">'+label+'</button>':'')+'</div>';
+const search=(value)=>'<label class="search">'+icon('search')+'<input id="search" type="search" aria-label="Search tools" placeholder="Search tools" value="'+esc(value)+'"></label>';
+const card=t=>'<button class="tile" data-act="tool:'+t.id+'">'+glyph(t.icon)+'<span>'+t.title+'</span></button>';
+const box=(title,copy,ic='folder')=>'<div class="panel empty">'+glyph(ic)+'<h2>'+title+'</h2><p>'+copy+'</p></div>';
+const topBtn=(name,ic,act)=>'<button class="iconbtn" aria-label="'+name+'" title="'+name+'" data-act="'+act+'">'+icon(ic)+'</button>';
+const notice=(text,warning=false)=>'<div class="info'+(warning?' warn':'')+'" role="'+(warning?'alert':'note')+'">'+text+'</div>';
+function sample(t,tag='Sample preview'){
+  if(t.id===15)return '<div class="sample qr" aria-label="Illustrative QR placeholder; not a scannable code">'+icon('qr')+'<span class="stamp">QR layout sample · not scannable</span></div>';
+  if([9,10,11].includes(t.id))return '<div class="sample doc"><div class="sheet">WORKSPACE NOTES<i></i><i></i><i></i><i></i><i></i></div><span class="stamp">'+tag+'</span></div>';
+  return '<div class="sample '+([12,13].includes(t.id)?'media':'')+'">'+art+([12,13].includes(t.id)?'<span class="clipicon">'+icon('video')+'</span>':'')+'<span class="stamp">'+tag+'</span></div>';
+}
+function home(){
+  const selected=s.favorites.size?[...s.favorites].map(by):s.recent.length?s.recent.map(by):[by(1),by(9)];
+  return '<article class="hero"><span class="rings"></span><svg class="spark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 1v46M1 24h46M8 8l32 32M40 8 8 40" stroke="currentColor" stroke-width="1.2"/></svg><span class="cap">YOUR OFFLINE WORKSPACE</span><h1>Good tools.<br>Better files.</h1><p>Fix a photo, tidy a PDF, or prep a video. Right on your phone.</p>'+btn('Try Image Compressor','tool:1')+'</article>'+search('')+section(s.favorites.size?'Favorites':s.recent.length?'Recently used':'Quick tools','All tools','tools')+'<div class="cards">'+selected.slice(0,4).map(card).join('')+'</div>'+section('Browse by category')+'<div class="cards">'+cats.map(([c,k])=>'<button class="category" data-act="cat:'+c+'">'+glyph(k)+'<span>'+c+' <span class="fine">· '+all.filter(x=>x.cat===c).length+' tools</span></span></button>').join('')+'</div>';
+}
+function tools(){
+  return '<span class="cap">FIRST RELEASE</span><h1>Find a tool</h1><p>15 everyday tools for photos, PDFs, videos and more.</p>'+search(s.q)+'<div class="filterbar" aria-label="Tool categories">'+['All',...cats.map(c=>c[0]),'Favorites'].map(c=>'<button data-act="filter:'+c+'" aria-pressed="'+(c===s.cat)+'">'+c+'</button>').join('')+'</div><div id="tool-list"></div>';
+}
+function filtered(){
+  const root=el('tool-list');if(!root)return;
+  const q=s.q.toLowerCase().trim();
+  const a=all.filter(t=>(s.cat==='All'||t.cat===s.cat||s.cat==='Favorites'&&s.favorites.has(t.id))&&(!q||(t.title+' '+t.cat+' '+t.sub+(t.id===14?' OCR scan text':'')).toLowerCase().includes(q)));
+  root.innerHTML=a.length?'<div class="cards">'+a.map(card).join('')+'</div>':box('No matching tools','Try a different search or clear the category filter.','search');
+}
+function intro(){
+ return '<div class="intro"><div class="privacyart">'+icon('lock')+'</div><span class="cap">WELCOME TO PIXELKIT</span><h1>Your files.<br>Your workspace.</h1><p>Pick the files you want to work on. Core tools process your files on this device, even offline.</p><div class="panel"><h3>No account. No uploads.</h3><p>PixelKit only asks for file access when you choose a tool.</p></div><div class="stack">'+btn('Get started','home')+btn('Skip introduction','home','textbtn')+'</div></div>';
+}
+function hist(){
+ const rows=s.records.map((r,i)=>'<div class="listrow"><div><b>'+esc(r.name)+'</b><span class="meta">'+r.output+' · Just now</span></div><button class="iconbtn" aria-label="Open export" data-act="record:'+i+'">'+icon('arrow')+'</button></div>').join('');
+ return '<span class="cap">YOUR DEVICE</span><h1>History</h1><p>Exports you choose to keep track of appear here.</p>'+(s.historyState==='missing'?notice('This export moved or was deleted. Your other files are safe.',true):'')+(rows?rows+btn('Clear history','clear','textbtn'):box('No exports yet','Save a sample result to see how a completed export appears here.','history'))+notice('Clearing history does not delete exported files. OCR text is never stored here.');
+}
+function settings(){
+ return '<span class="cap">YOUR WORKSPACE</span><h1>Settings</h1>'+section('Preferences')+'<div class="listrow"><label for="appearance"><b>Appearance</b><span class="meta">Light, dark or device default</span></label><select id="appearance" aria-label="Appearance">'+['system','light','dark'].map(m=>'<option '+(s.theme===m?'selected':'')+' value="'+m+'">'+m[0].toUpperCase()+m.slice(1)+'</option>').join('')+'</select></div>'+row('Language','English · design preview','language')+section('Files & privacy')+row('Clear temporary files','Exports and originals stay untouched','cache')+row('Privacy & ad choices','Local processing, no ads in this prototype','privacy')+row('Text recognition model','Latin selected for first release','models')+section('About')+row('Licenses & help','Local processing, limits and file support','help');
+}
+function row(a,b,d){return '<div class="listrow"><div><b>'+a+'</b><span class="meta">'+b+'</span></div><button class="iconbtn" data-act="info:'+d+'" aria-label="'+a+'">'+icon('arrow')+'</button></div>'}
+function stages(step){return '<div class="tid" aria-label="Workflow steps">'+[['input','Input'],['editor','Edit'],['working','Process'],['result','Result']].map(([k,x])=>'<span class="step '+(step===k?'on':'')+'">'+x+'</span>').join('')+'</div>'}
+function setTool(id,stage='input'){
+ const t=by(id);if(!t)return;clearInterval(s.bar);s.id=t.id;s.page='tool';s.step=t.id===15&&stage==='input'?'editor':stage;s.values=t.fields.map(f=>Array.isArray(f[2])?f[2][0]:f[2]);s.files=[...t.files];s.mode='normal';render();
+}
+function field(f,i){
+ const [label,kind,val]=f;let a=s.values[i];const id='f'+i;
+ if(kind==='check')return '<label class="field check" for="'+id+'"><input data-field="'+i+'" id="'+id+'" type="checkbox" '+(a?'checked':'')+'>'+label+'</label>';
+ const item=kind==='select'?'<select id="'+id+'" data-field="'+i+'">'+val.map(x=>'<option '+(x===a?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':kind==='area'?'<textarea id="'+id+'" data-field="'+i+'" rows="3" maxlength="600">'+esc(a)+'</textarea>':'<input id="'+id+'" data-field="'+i+'" type="'+kind+'" value="'+esc(a)+'" '+(kind==='range'?'min="1" max="100"':kind==='number'?'min="0" max="100000" inputmode="numeric"':'')+'>';
+ return '<label class="field" for="'+id+'">'+label+(kind==='range'?' <output id="output-'+i+'">'+a+'%</output>':'')+item+'</label>';
+}
+function files(t){
+ return s.files.map((name,i)=>'<div class="listrow"><div><b>'+esc(name)+'</b><span class="meta">Sample '+(i+1)+' · local</span></div>'+([9,10].includes(t.id)?'<button class="pill" data-act="up:'+i+'" '+(i===0?'disabled':'')+' aria-label="Move '+esc(name)+' up">↑</button>':'')+'</div>').join('');
+}
+function drawTool(){
+ const t=by(s.id);let content=stages(s.step)+'<span class="cap">'+t.cat+' / PK-T'+String(t.id).padStart(2,'0')+'</span><h1>'+t.title+'</h1>';
+ if(s.step==='input'){content+='<p>'+t.sub+'</p>'+box('Choose your files','Android opens its system picker. In this review, use a sample to see the next screens.',t.icon)+notice(t.notice);setActions(btn('Choose sample file'+(t.files.length>1?'s':''),'pick')+btn('Try an unsupported file','error','textbtn')+btn('Try permission denied','denied','textbtn'))}
+ if(s.step==='editor'){content+='<p>'+t.sub+'</p>'+sample(t)+([9,10].includes(t.id)?files(t):t.id!==15?'<span class="chip">'+esc(s.files[0])+'</span>':'')+(t.fields.length?'<div class="itemform">'+t.fields.map(field).join('')+'</div>':'')+notice(t.notice)+(t.id===1?'<div id="estimate" class="static">Estimated size · about '+estimate()+' KB · demo only</div>':'')+'<div id="validation"></div>';setActions('<div class="stack cta2">'+btn('Reset','reset','secondary')+btn(t.id===14?'Extract text':t.id===15?'Generate sample':'Process sample','process')+'</div>')}
+ if(s.step==='working'){content+='<div class="panel empty">'+glyph(t.icon)+'<h2>Working on the sample</h2><p>Processing stays on the device. The original file is untouched.</p><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div><div id="percent" class="fine">0%</div></div>';setActions(btn('Cancel processing','cancel','secondary'))}
+ if(s.step==='result'){const after=t.id===1?estimate()+' KB':t.id===15?s.values[1].replace(' px',''):t.after;
+  content+='<p><span class="badge">'+icon('ok')+' Sample result</span></p>'+sample(t,'Output preview')+'<div class="metrics"><article><small>Before</small><strong>'+t.before+'</strong></article><article><small>After</small><strong>'+esc(after)+'</strong></article></div><div class="panel"><h3>Export details</h3><p>'+t.output+'</p>'+(t.id===14?'<pre tabindex="0" class="resulttext">Field notes\nReview export options and confirm the final layout.</pre>':'')+'</div>'+notice('Prototype only: no media was processed or saved. The app must verify output before enabling Save or Share.');
+  setActions('<div class="stack cta2">'+btn('Share'+(t.id===14?' / copy':''),'share','secondary')+btn('Save sample','save')+'</div>'+btn('Edit again','edit','textbtn'))}
+ if(s.step==='error'){const failure={cancel:['Processing cancelled','No output was created. Your original stays untouched.','Back to editor','edit'],denied:['File access was not granted','Choose a file again using the system picker. You do not need to grant access to your entire library.','Open picker','pick'],storage:['Not enough space','Free space on this device or choose a different save location, then try again.','Back to editor','edit']}[s.mode]||['This file could not be used','The sample has an unsupported format or is damaged. Pick a supported file and try again.','Choose another sample','pick'];content+=box(failure[0],failure[1],'file')+notice('User files have not been changed.',true);setActions(btn(failure[2],failure[3])+btn('Back to tools','tools','textbtn'))}
+ return content;
+}
+function estimate(){return Math.round(170+Number(s.values[0]||75)*4.56)}
+function setActions(x){actions.innerHTML=x;actions.hidden=!x}
+function render(){
+ el('device').classList.toggle('dark',s.dark);
+ const title=s.page==='tool'?by(s.id).title:'PixelKit';
+ el('top').innerHTML='<div class="trail">'+(s.page==='tool'?topBtn('Back','back','back'):B)+'<div><h2>'+title+'</h2><span class="mark">'+(s.page==='tool'?'Design flow':'Private workspace')+'</span></div></div>'+(s.page==='tool'?topBtn(s.favorites.has(s.id)?'Remove favorite':'Add favorite','star','favorite'):topBtn('Toggle appearance','moon','theme'));
+ const n=el('nav');n.hidden=['tool','intro'].includes(s.page);n.innerHTML=navItems.map(([p,name,k])=>'<button data-act="'+p+'" '+(s.page===p?'aria-current="page"':'')+'>'+icon(k)+'<span>'+name+'</span></button>').join('');
+ setActions('');v.innerHTML=s.page==='tool'?drawTool():({home,tools,history:hist,settings,intro}[s.page]||home)();
+ filtered();
+}
+function openDialog(title,body,acts=''){modal.innerHTML='<h2>'+title+'</h2><p>'+body+'</p><div class="stack">'+acts+btn('Close','close','textbtn')+'</div>';if(!modal.open)modal.showModal()}
+let toastTimer;
+function toast(x){const n=el('toast');n.textContent=x;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,2700)}
+function start(){
+ const t=by(s.id),check=el('validation');
+ let error='';
+ if(t.id===15&&!String(s.values[0]||'').trim())error='Enter text or a link first.';
+ if(t.id===2&&s.values.slice(0,2).some(x=>!Number.isFinite(+x)||+x<1||+x>8192))error='Enter dimensions from 1 to 8192 pixels.';
+ if(t.id===11){const range=String(s.values[0]).trim(), parts=range.split(/[-–]/).map(Number);if(!/^[1-8](?:\s*[-–]\s*[1-8])?$/.test(range)||parts.length===2&&parts[1]<parts[0])error='Enter an ordered page or range within 1–8.';}
+ if(t.id===12&&(+s.values[1]<=+s.values[0]||+s.values[0]<0||+s.values[1]>15))error='End must be after start and within the 15-second sample.';
+ if(t.id===14&&s.values[0].includes('not bundled'))error='This script is unavailable in the sample. Select the bundled Latin model.';
+ if(error){check.innerHTML=notice(error,true);return}
+ s.step='working';s.progress=0;render();
+ s.bar=setInterval(()=>{if(s.step!=='working'||s.page!=='tool'){clearInterval(s.bar);return}s.progress=Math.min(100,s.progress+8);const f=el('progress-fill');if(!f)return;f.style.width=s.progress+'%';f.parentElement.setAttribute('aria-valuenow',String(s.progress));el('percent').textContent=s.progress+'%';if(s.progress===100){clearInterval(s.bar);s.step='result';s.recent=[s.id,...s.recent.filter(i=>i!==s.id)].slice(0,4);render()}},100);
+}
+document.addEventListener('input',e=>{
+ const x=e.target;
+ if(x.id==='search'){if(s.page==='home'){const q=x.value;s.cat='All';s.q=q;s.page='tools';render();const d=el('search');d.focus();d.setSelectionRange(q.length,q.length)}else{s.q=x.value;filtered()}return}
+ if(x.dataset.field!==undefined){const i=Number(x.dataset.field);s.values[i]=x.type==='checkbox'?x.checked:x.value;const d=el('output-'+i);if(d)d.textContent=x.value+'%';const est=el('estimate');if(est)est.textContent='Estimated size · about '+estimate()+' KB · demo only'}
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='appearance'){s.theme=e.target.value;s.dark=s.theme==='dark'||s.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;render()}
+});
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-act]');if(!a)return;
+ const [cmd,arg]=a.dataset.act.split(':');
+ if(['intro','home','tools','history','settings'].includes(cmd)){clearInterval(s.bar);s.page=cmd;if(cmd==='tools'){s.cat='All';s.q=''}render();return}
+ if(cmd==='tool'){setTool(arg);return}
+ if(cmd==='flow'){setTool(1,arg);return}
+ if(cmd==='cat'||cmd==='filter'){s.cat=arg;s.q='';s.page='tools';render();return}
+ if(cmd==='theme'){s.dark=!s.dark;s.theme=s.dark?'dark':'light';render();return}
+ if(cmd==='favorite'){if(s.favorites.has(s.id)){s.favorites.delete(s.id);toast('Removed from favorites')}else{s.favorites.add(s.id);toast('Added to favorites')}render();return}
+ if(cmd==='back'){if(s.step==='editor'&&s.id!==15){s.step='input';render()}else if(s.step==='working'){openDialog('Cancel this job?','Your source file will not change.',btn('Cancel job','cancel','secondary'))}else if(s.step==='result'){s.step='editor';render()}else{clearInterval(s.bar);s.page='tools';render()}return}
+ if(cmd==='pick'){openDialog('Android file picker','This is a design preview of the system picker. It does not access your device files.',btn('Use '+esc(s.files[0]||'sample'),'edit')+btn('Cancel picker','close','secondary'));return}
+ if(cmd==='edit'){if(modal.open)modal.close();s.step='editor';render();return}
+ if(['error','denied','storage'].includes(cmd)){if(modal.open)modal.close();s.mode=cmd;s.step='error';render();return}
+ if(cmd==='cancel'){clearInterval(s.bar);if(modal.open)modal.close();s.mode='cancel';s.step='error';render();return}
+ if(cmd==='reset'){setTool(s.id,'editor');toast('Settings reset');return}
+ if(cmd==='up'){const i=Number(arg);if(i>0){[s.files[i-1],s.files[i]]=[s.files[i],s.files[i-1]];render()}return}
+ if(cmd==='process'){start();return}
+ if(cmd==='save'){const t=by(s.id);openDialog('Save to device','In the app, choose a location using Android’s save dialog. The prototype only adds a sample entry to History.',btn('Add sample to History','saved')+btn('Try low storage','storage','secondary'));return}
+ if(cmd==='saved'){const t=by(s.id);s.records.unshift({name:'pixelkit-'+t.title.toLowerCase().replaceAll(' ','-'),output:t.output,id:t.id});modal.close();toast('Sample added to History');return}
+ if(cmd==='share'){openDialog('Share export','The app opens the Android share sheet after verifying the output. This mock does not send anything.');return}
+ if(cmd==='clear'){openDialog('Clear history?','This clears this prototype’s history entries, not the exported files.',btn('Clear entries','cleared'));return}
+ if(cmd==='cleared'){s.records=[];s.historyState='normal';modal.close();render();return}
+ if(cmd==='record'){const rec=s.records[Number(arg)];openDialog('Saved export',rec.output,btn('Preview missing-file state','missing','secondary'));return}
+ if(cmd==='missing'){s.historyState='missing';modal.close();render();return}
+ if(cmd==='close'){modal.close();return}
+ if(cmd==='info'){const info={
+ language:['Language','This review uses English. The implementation must persist a supported locale and test long translated labels.'],
+ cache:['Clear temporary files','Remove only app-owned temporary files. Saved exports and your originals are not affected.'],
+ privacy:['Privacy & ad choices','Core processing is designed to run locally. The future ads SDK may use network and device signals; optional consent choices must remain accessible. Ads will not block export or sharing.'],
+ models:['Recognition models','Latin is the proposed bundled OCR model. An optional model needs a visible size, license and explicit download choice. No model downloads are available in this prototype.'],
+ help:['Licenses & help','Deployment must include third-party licenses, supported formats, model notices, and help for common export errors.']
+ };openDialog(...info[arg]);return}
+});
+const startup=new URLSearchParams(location.search);
+if(startup.get('dark')==='1'){s.dark=true;s.theme='dark'}else{s.dark=matchMedia('(prefers-color-scheme: dark)').matches}
+if(startup.get('tool'))setTool(startup.get('tool'),startup.get('step')||'editor');
+else {if(['intro','home','tools','history','settings'].includes(startup.get('page')))s.page=startup.get('page');render()}
+</script>
+</body>
+</html>

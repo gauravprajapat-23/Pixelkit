@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pixelkit_splash_canvas">#1B1723</color>
+    <!-- Define the tile boundary on dark canvas without changing the original glyph. -->
+    <color name="pixelkit_splash_outline">#D0B9FF</color>
+</resources>

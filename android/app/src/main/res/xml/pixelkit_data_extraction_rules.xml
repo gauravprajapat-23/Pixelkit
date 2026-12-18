@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Some OEMs support device transfer despite allowBackup=false.
+     Keep both sections explicit; the platform otherwise defaults a missing mode.
+     "external" is app-specific getExternalFilesDir(), not shared media/storage. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="./" />
+        <exclude domain="file" path="./" />
+        <exclude domain="database" path="./" />
+        <exclude domain="sharedpref" path="./" />
+        <exclude domain="external" path="./" />
+        <exclude domain="device_root" path="./" />
+        <exclude domain="device_file" path="./" />
+        <exclude domain="device_database" path="./" />
+        <exclude domain="device_sharedpref" path="./" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="./" />
+        <exclude domain="file" path="./" />
+        <exclude domain="database" path="./" />
+        <exclude domain="sharedpref" path="./" />
+        <exclude domain="external" path="./" />
+        <exclude domain="device_root" path="./" />
+        <exclude domain="device_file" path="./" />
+        <exclude domain="device_database" path="./" />
+        <exclude domain="device_sharedpref" path="./" />
+    </device-transfer>
+</data-extraction-rules>

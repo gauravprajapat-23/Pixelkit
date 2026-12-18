@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flutter's legacy starting window (API 26–30). API 31+ uses its own theme. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/pixelkit_splash_canvas" />
+    <item android:drawable="@drawable/ic_pixelkit_dev"
+        android:width="64dp" android:height="64dp" android:gravity="center" />
+</layer-list>

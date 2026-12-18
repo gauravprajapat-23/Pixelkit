@@ -1,0 +1,7 @@
+name: pixelkit_photo_qr_spike
+publish_to: none
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+dependencies:
+  image: 4.13.1
+  qr: 4.0.1
